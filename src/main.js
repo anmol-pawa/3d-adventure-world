@@ -7,7 +7,10 @@ import './style.css';
 import { World, ISLAND_R } from './world.js';
 import { Player } from './player.js';
 import { Enemy } from './enemies.js';
-import { Particles, Shockwaves, DamageNumbers } from './fx.js';
+import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
+import { SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo } from './save.js';
+import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
+import { themeFor } from './themes.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { clamp, damp, angleDamp } from './noise.js';
@@ -15,6 +18,8 @@ import { occluderUniforms } from './occlusion.js';
 import { rollBoons } from './boons.js';
 
 const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SKILL_GLYPH = { sweep: '◎', arc: '⌃', lance: '➶', cascade: '✦' };
 const store = {
   get(k, d) { try { const v = localStorage.getItem('emberfall.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('emberfall.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
@@ -33,11 +38,13 @@ class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, 1200);
 
-    this.world = new World(this.scene);
+    this.floor = 1; this.slot = null; this.saveTimer = 30;
+    this.world = new World(this.scene, this.floor);
     this.player = new Player(this.scene);
     this.fx = new Particles(this.scene);
     this.shockwaves = new Shockwaves(this.scene);
     this.dmg = new DamageNumbers($('dmg-layer'), this.camera);
+    this.plates = new Nameplates($('dmg-layer'), this.camera);
     this.audio = new Audio();
     this.input = new Input($('touch-layer'));
     this.audio.setMuted(store.get('muted', false));
@@ -61,7 +68,9 @@ class Game {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'playing') this.pause(); });
+    // iPhone: app switch / lock screen -> save immediately so nothing is lost
+    document.addEventListener('visibilitychange', () => { if (document.hidden && (this.state === 'playing' || this.state === 'paused')) { this.save('background'); this.pause(); } });
+    window.addEventListener('pagehide', () => this.save('background'));
     this.resetRun();
     this.clock = new THREE.Clock();
     this.fpsAcc = 0; this.fpsN = 0; this.frame = 0;
@@ -69,6 +78,7 @@ class Game {
     $('best').textContent = store.get('best', 0).toLocaleString();
     // inside the native iOS app (or an installed home-screen app) the "Add to Home Screen" tip is moot
     if (window.Capacitor?.isNativePlatform?.() || navigator.standalone) document.querySelector('#title .hint')?.remove();
+    this.refreshTitle();
     window.__game = this; // handy for automated tests
   }
 
@@ -121,12 +131,18 @@ class Game {
   // ---------- UI
   bindUI() {
     const tap = (el, fn) => { el.addEventListener('click', (e) => { e.preventDefault(); this.audio.unlock(); this.audio.play('ui'); fn(); }); };
-    tap($('btn-start'), () => this.start());
-    tap($('btn-retry'), () => { this.resetRun(); this.start(); });
-    tap($('btn-again'), () => { this.resetRun(); this.start(); });
+    tap($('btn-start'), () => this.showSlots());
+    tap($('btn-continue'), () => { const i = lastSlot(); if (i !== null && readSlot(i)) this.loadGame(i); });
+    tap($('btn-slots-back'), () => this.toTitle());
+    tap($('btn-retry'), () => { if (this.slot !== null && readSlot(this.slot)) this.loadGame(this.slot); else { this.resetRun(); this.start(); } });
+    tap($('btn-go-title'), () => this.toTitle());
+    tap($('btn-again'), () => this.start());
+    tap($('btn-win-title'), () => this.toTitle());
     tap($('btn-pause'), () => this.pause());
     tap($('btn-resume'), () => this.resume());
-    tap($('btn-restart'), () => { this.resetRun(); this.start(); });
+    tap($('btn-save'), () => { this.save('manual'); });
+    tap($('btn-quit'), () => { this.save('quit'); this.toTitle(); });
+    document.querySelectorAll('#pause .tabs button').forEach((b) => tap(b, () => this.menuTab(b.dataset.tab)));
     tap($('opt-quality'), () => { this.quality = this.quality === 'high' ? 'battery' : 'high'; store.set('quality', this.quality); this.resize(); });
     tap($('opt-sound'), () => { const m = !store.get('muted', false); store.set('muted', m); this.audio.setMuted(m); $('opt-sound').textContent = m ? 'Off' : 'On'; });
     $('opt-sound').textContent = store.get('muted', false) ? 'Off' : 'On';
@@ -143,10 +159,10 @@ class Game {
     syncToggles();
     // first touch anywhere unlocks audio on iOS
     window.addEventListener('touchend', () => this.audio.unlock(), { once: true });
-    window.addEventListener('keydown', (e) => { if (this.state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { this.audio.unlock(); this.start(); } });
+    window.addEventListener('keydown', (e) => { if (this.state === 'title' && $('title').classList.contains('show') && (e.code === 'Enter')) { this.audio.unlock(); this.showSlots(); } });
   }
 
-  show(id) { for (const s of ['title', 'pause', 'gameover', 'victory', 'boons']) $(s).classList.toggle('show', s === id); document.body.classList.toggle('in-game', id === null); }
+  show(id) { for (const s of ['title', 'slots', 'pause', 'gameover', 'victory', 'boons']) $(s).classList.toggle('show', s === id); document.body.classList.toggle('in-game', id === null); }
 
   banner(text, sub = '', dur = 2.2) {
     const b = $('banner');
@@ -156,14 +172,19 @@ class Game {
   }
 
   // ---------- run lifecycle
-  resetRun() {
+  resetRun({ keepHero = false } = {}) {
+    if (this.world.floor !== this.floor) this.rebuildWorld();
     for (const e of this.enemies) e.dispose();
     for (const p of this.projectiles) this.scene.remove(p.mesh);
     for (const p of this.pickups) this.scene.remove(p.mesh);
     for (const h of this.hazards) { this.scene.remove(h.mesh); h.mesh.material.dispose(); }
     this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = [];
-    this.dmg.clear();
-    this.player.reset();
+    this.dmg.clear(); this.plates.clear();
+    if (keepHero) {
+      const p = this.player;
+      p.pos.set(0, 6, 7); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.hp = p.maxHp; p.dead = false; p.root.visible = true;
+      p.attack = null; p.skill = null; p.postDelay = 0; p.invuln = 0; p.skillCd = {};
+    } else this.player.reset();
     this.player.pos.y = this.world.height(this.player.pos.x, this.player.pos.z);
     for (const w of this.waves) this.scene.remove(w.mesh);
     for (const m of this.meteors) this.scene.remove(m.ring, m.rock);
@@ -174,8 +195,9 @@ class Game {
     this.tut = { step: store.get('tutorialDone', false) ? 99 : 0, t: 0 };
     this.world.altarCrystal.material.emissiveIntensity = 0.4;
     this.trial = null; this.boss = null; this.bossTriggered = false;
-    this.spawnTimer = 6; this.runTime = 0; this.score = 0; this.kills = 0;
-    this.combo = 0; this.comboT = 0; this.maxCombo = 0;
+    this.spawnTimer = 6;
+    if (!keepHero) { this.runTime = 0; this.score = 0; this.kills = 0; this.maxCombo = 0; }
+    this.combo = 0; this.comboT = 0; this.floorTime = 0;
     this.camYaw = this.player.yaw + Math.PI; this.camPitch = 0.38;
     this.camTarget.copy(this.player.pos);
     this.gameOverT = 0; this.victoryT = 0;
@@ -187,9 +209,201 @@ class Game {
     this.state = 'playing'; this.show(null);
     this.input.reset();
     this.clock.getDelta();
-    if (this.runTime === 0) this.banner('Relight the Beacons', 'Three flames hold back the Hollow', 3);
+    this.syncSkillButtons();
+    if (this.floorTime === 0 && this.tier === 0) this.banner(`Floor ${this.floor}`, `${this.world.theme.name} · Relight the three beacons`, 3);
+    else this.banner(`Floor ${this.floor}`, this.world.theme.name, 2);
   }
-  pause() { if (this.state !== 'playing') return; this.state = 'paused'; this.show('pause'); }
+  pause() { if (this.state !== 'playing') return; this.state = 'paused'; this.show('pause'); this.renderMenu(); }
+
+  // ---------- floors, save slots, title flow
+  rebuildWorld() {
+    this.world.dispose();
+    this.world = new World(this.scene, this.floor);
+    this.setupMinimap();
+    this.resize();
+  }
+
+  snapshot() {
+    const p = this.player;
+    return {
+      name: p.name, floor: this.floor, level: p.level, exp: p.exp, hp: Math.ceil(p.hp), maxHp: p.maxHp, ember: p.ember,
+      stats: { damageMul: p.damageMul, speedMul: p.speedMul, dashCdMul: p.dashCdMul, emberMul: p.emberMul, lifesteal: p.lifesteal, revive: p.revive, flameWave: p.flameWave, armor: p.armor, ignite: p.ignite },
+      boons: p.boons, skillSlots: p.skillSlots,
+      pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
+      beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
+      score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
+    };
+  }
+
+  applySnapshot(d) {
+    const p = this.player;
+    p.name = d.name || 'Wanderer'; p.level = d.level || 1; p.exp = d.exp || 0;
+    p.maxHp = d.maxHp || 100; p.hp = Math.max(1, Math.min(p.maxHp, d.hp || p.maxHp)); p.ember = d.ember || 0;
+    Object.assign(p, d.stats || {});
+    p.boons = d.boons || []; p.skillSlots = d.skillSlots || ['sweep', null];
+    (d.beacons || []).forEach((lit, i) => { if (lit && this.world.beacons[i]) this.world.lightBeacon(i); });
+    this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
+    (d.relics || []).forEach((t, i) => { const r = this.world.relics[i]; if (t && r) { r.taken = true; r.group.visible = false; } });
+    this.relicsFound = this.world.relics.filter((r) => r.taken).length;
+    if (d.pos) {
+      p.pos.set(d.pos[0], 0, d.pos[2]);
+      // never resume standing on an unlit beacon (it would start a trial instantly) — step back a little
+      for (const b of this.world.beacons) if (!b.lit && Math.hypot(p.pos.x - b.x, p.pos.z - b.z) < 9) { const a = Math.atan2(p.pos.z - b.z, p.pos.x - b.x); p.pos.x = b.x + Math.cos(a) * 10; p.pos.z = b.z + Math.sin(a) * 10; }
+      p.pos.y = this.world.height(p.pos.x, p.pos.z);
+    }
+    p.yaw = d.yaw ?? Math.PI;
+    this.score = d.score || 0; this.kills = d.kills || 0; this.maxCombo = d.maxCombo || 0; this.runTime = d.runTime || 0; this.floorTime = d.floorTime || 1;
+    this.camYaw = p.yaw + Math.PI; this.camTarget.copy(p.pos);
+  }
+
+  save(reason = 'auto') {
+    if (this.slot === null || this.player.dead) return false;
+    if (!(this.state === 'playing' || this.state === 'paused' || this.state === 'boon' || this.state === 'victory')) return false;
+    const ok = writeSlot(this.slot, this.snapshot());
+    setLastSlot(this.slot);
+    this.saveTimer = 30;
+    const el = $('save-ind');
+    el.textContent = ok ? (reason === 'manual' ? 'Game saved' : 'Saved') : 'Save failed: storage is full or blocked';
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    return ok;
+  }
+
+  newGame(slot, name) {
+    this.slot = slot; this.floor = 1;
+    this.resetRun();
+    this.player.name = (name || 'Wanderer').trim().slice(0, 16) || 'Wanderer';
+    this.state = 'playing'; this.save('new');
+    this.start();
+  }
+
+  loadGame(slot) {
+    const d = readSlot(slot); if (!d) return;
+    this.slot = slot; this.floor = d.floor || 1;
+    this.resetRun();
+    this.applySnapshot(d);
+    setLastSlot(slot);
+    this.start();
+  }
+
+  toTitle() {
+    this.state = 'title'; this.slot = null;
+    this.refreshTitle(); this.show('title');
+  }
+
+  refreshTitle() {
+    const i = lastSlot(), d = i !== null ? readSlot(i) : null;
+    const btn = $('btn-continue');
+    btn.hidden = !d;
+    if (d) btn.innerHTML = `Continue <small>${esc(d.name)} · Lv ${d.level} · Floor ${d.floor}</small>`;
+  }
+
+  showSlots() {
+    const box = $('slot-list'); box.innerHTML = '';
+    for (let i = 0; i < SLOT_COUNT; i++) {
+      const d = readSlot(i);
+      const card = document.createElement('div');
+      card.className = 'slot' + (d ? '' : ' empty');
+      if (d) {
+        const theme = themeFor(d.floor || 1);
+        card.innerHTML = `<div class="slot-top"><b>${esc(d.name)}</b><span>Lv ${d.level}</span></div>
+          <div class="slot-floor">Floor ${d.floor} · ${theme.name}</div>
+          <div class="slot-meta"><span>${(d.beacons || []).filter(Boolean).length}/3 beacons</span><span>${fmtTime(d.runTime)}</span><span>${fmtAgo(d.savedAt)}</span></div>
+          <div class="slot-actions"><button class="primary" data-a="load">Continue</button><button data-a="del">Delete</button></div>`;
+        card.querySelector('[data-a=load]').onclick = () => { this.audio.play('ui'); this.loadGame(i); };
+        const del = card.querySelector('[data-a=del]');
+        del.onclick = () => {
+          if (del.dataset.armed) { deleteSlot(i); if (lastSlot() === i) setLastSlot(null); this.showSlots(); return; }
+          del.dataset.armed = '1'; del.textContent = 'Tap again to delete'; del.classList.add('warn');
+          setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = 'Delete'; del.classList.remove('warn'); } }, 2500);
+        };
+      } else {
+        card.innerHTML = `<div class="slot-top"><b>Slot ${i + 1}</b><span>Empty</span></div>
+          <label class="slot-name" for="slot-name-${i}">Your name</label>
+          <input id="slot-name-${i}" maxlength="16" value="Wanderer" autocomplete="off" />
+          <div class="slot-actions"><button class="primary" data-a="new">New game</button></div>`;
+        card.querySelector('[data-a=new]').onclick = () => { this.audio.play('ui'); this.newGame(i, card.querySelector('input').value); };
+      }
+      box.appendChild(card);
+    }
+    this.show('slots');
+  }
+
+  // ---------- status menu (pause)
+  renderMenu() {
+    const p = this.player;
+    $('m-name').textContent = `${p.name} · Lv ${p.level}`;
+    $('m-floor').textContent = `Floor ${this.floor} · ${this.world.theme.name}`;
+    const pct = (v) => Math.round((v - 1) * 100);
+    $('tab-status').innerHTML = `<div class="statgrid">
+      <div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div>
+      <div><span>EXP</span><b>${p.exp} / ${p.expToNext}</b></div>
+      <div><span>Attack</span><b>+${pct(p.damageMul)}%</b></div>
+      <div><span>Speed</span><b>+${pct(p.speedMul)}%</b></div>
+      <div><span>Damage taken</span><b>−${Math.round(p.armor * 100)}%</b></div>
+      <div><span>Beacons</span><b>${this.tier} / 3</b></div>
+      <div><span>Relics</span><b>${this.relicsFound} / ${this.world.relics.length}</b></div>
+      <div><span>Play time</span><b>${fmtTime(this.runTime)}</b></div>
+    </div>
+    <div class="boonlist">${p.boons.length ? p.boons.map((b) => `<span>${b}</span>`).join('') : '<em>No boons yet. Light a beacon to earn one.</em>'}</div>`;
+    const sk = $('tab-skills'); sk.innerHTML = '';
+    for (const id of SKILL_ORDER) {
+      const d = SKILLS[id], ok = d.unlock <= p.level;
+      const row = document.createElement('div');
+      row.className = 'skillrow' + (ok ? '' : ' locked');
+      row.style.setProperty('--sc', '#' + d.color.toString(16).padStart(6, '0'));
+      row.innerHTML = `<div class="sk-info"><b>${d.name}</b><span>${ok ? d.desc : 'Unlocks at Lv ' + d.unlock}</span><small>Cooldown ${d.cd}s</small></div>
+        <div class="sk-eq">${[0, 1].map((s) => `<button data-s="${s}" ${ok ? '' : 'disabled'} class="${p.skillSlots[s] === id ? 'on' : ''}">Slot ${s + 1}</button>`).join('')}</div>`;
+      row.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+        const s = +b.dataset.s, other = 1 - s;
+        if (p.skillSlots[other] === id) p.skillSlots[other] = p.skillSlots[s];
+        p.skillSlots[s] = id; this.audio.play('ui'); this.renderMenu(); this.syncSkillButtons();
+      }));
+      sk.appendChild(row);
+    }
+  }
+  menuTab(t) {
+    document.querySelectorAll('#pause .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    document.querySelectorAll('#pause .tab').forEach((el) => { el.hidden = el.id !== 'tab-' + t; });
+  }
+
+  syncSkillButtons() {
+    const p = this.player;
+    [0, 1].forEach((i) => {
+      const btn = $('btn-s' + (i + 1)), id = p.skillSlots[i], d = SKILLS[id];
+      btn.hidden = !d || d.unlock > p.level;
+      if (d) { btn.style.setProperty('--sc', '#' + d.color.toString(16).padStart(6, '0')); btn.querySelector('em').textContent = SKILL_GLYPH[id]; btn.setAttribute('aria-label', d.name); }
+    });
+  }
+
+  skillCallout(def) {
+    const el = $('skill-callout');
+    el.textContent = def.name; el.style.setProperty('--sc', '#' + def.color.toString(16).padStart(6, '0'));
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    this.audio.play('swing3'); this.shake(0.2);
+    const p = this.player.pos;
+    this.fx.emit(p.x, p.y + 1.2, p.z, { count: 30, color: def.color, speed: 5, up: 1, size: 0.4, life: 0.5, gravity: 0 });
+  }
+
+  gainExp(n) {
+    const p = this.player;
+    p.exp += n;
+    this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2.4, p.pos.z), `+${n} EXP`, 'exp');
+    let leveled = false;
+    while (p.exp >= p.expToNext) {
+      p.exp -= p.expToNext; p.level++; leveled = true;
+      p.maxHp += 8; p.hp = p.maxHp; p.damageMul += 0.04;
+    }
+    if (leveled) {
+      const newSkill = SKILL_ORDER.find((id) => SKILLS[id].unlock === p.level);
+      if (newSkill && !p.skillSlots.includes(newSkill)) { if (!p.skillSlots[1]) p.skillSlots[1] = newSkill; }
+      this.banner(`LEVEL UP · Lv ${p.level}`, newSkill ? `New Sword Skill: ${SKILLS[newSkill].name}` : 'HP fully restored', 2.4);
+      this.audio.play('heal');
+      this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 90, color: 0x80e0ff, speed: 4, up: 6, size: 0.45, life: 1.2, gravity: -2, jitter: 1.2 });
+      this.shockwaves.spawn(p.pos.x, p.pos.y, p.pos.z, { color: 0x80e0ff, maxR: 5, life: 0.6 });
+      this.syncSkillButtons();
+      this.save('level');
+    }
+  }
   resume() { this.state = 'playing'; this.show(null); this.input.reset(); this.clock.getDelta(); }
 
   get tier() { return this.world.beacons.filter((b) => b.lit).length; }
@@ -220,6 +434,7 @@ class Game {
       const dmg = Math.round(s.dmg * player.damageMul * (isCrit ? 1.8 : 1) * (0.9 + Math.random() * 0.2));
       const dir = new THREE.Vector3(dx, 0, dz).normalize();
       const killed = e.takeHit(dmg, dir, s.kb);
+      if (s.stun && !killed && !e.cfg.boss) { e.state = 'stagger'; e.t = 0; e.stagger = s.stun; e.hideTele(); }
       hitAny = true; crit ||= isCrit;
       const hp = new THREE.Vector3(e.pos.x, e.pos.y + 1.2 * e.cfg.scale, e.pos.z);
       this.dmg.spawn(hp, String(dmg), isCrit ? 'crit' : '');
@@ -328,6 +543,7 @@ class Game {
         b.apply(this.player); this.player.boons.push(b.id);
         this.audio.play('heal');
         this.state = 'playing'; this.show(null); this.input.reset(); this.clock.getDelta();
+        this.save('boon');
       });
       box.appendChild(el);
     });
@@ -475,10 +691,11 @@ class Game {
     this.kills++; this.score += e.cfg.score * (1 + this.tier * 0.5);
     this.audio.play('shatter'); this.shake(e.cfg.boss ? 2 : 0.3);
     this.dropLoot(e);
+    this.gainExp(e.exp);
     if (e.cfg.boss) {
       this.hitstop = 0.4;
       this.victoryT = 3.2;
-      this.banner('THE WARDEN FALLS', 'The island is free', 3.2);
+      this.banner(`${e.name} falls`, `Floor ${this.floor} cleared`, 3.2);
       this.audio.play('victory');
       for (const o of this.enemies) if (!o.dead && o !== e) o.die();
     }
@@ -560,13 +777,15 @@ class Game {
       this.audio.play('beacon');
       this.fx.emit(r.x, r.group.position.y, r.z, { count: 80, color: 0x40e0ff, speed: 8, up: 4, size: 0.5, life: 1, gravity: 3 });
       this.banner(`Relic ${this.relicsFound} / ${this.world.relics.length}`, 'Blade +5% · Vitality +10', 2.2);
+      this.save('relic');
     }
     // boss trigger
     if (this.tier === 3 && !this.bossTriggered && Math.hypot(p.pos.x, p.pos.z) < 22) {
       this.bossTriggered = true;
       this.world.altarCrystal.material.emissiveIntensity = 5;
-      this.banner('THE WARDEN RISES', 'Jump over its shockwaves!', 3);
       this.boss = this.spawnEnemy('warden', 0, -2, { tier: 0 });
+      this.banner(`${this.boss.name} rises`, `Floor ${this.floor} Boss · jump over its shockwaves!`, 3);
+      document.querySelector('#bossbar .name').textContent = `${this.boss.name} · Lv ${this.boss.level}`;
       this.shake(1);
     }
     // ambient roaming spawns (keep the world alive)
@@ -591,7 +810,7 @@ class Game {
   }
 
   objective() {
-    if (this.boss && !this.boss.dead) return { pos: this.boss.pos, label: 'Warden', text: 'Defeat the Warden' };
+    if (this.boss && !this.boss.dead) return { pos: this.boss.pos, label: 'Boss', text: `Defeat ${this.boss.name}` };
     if (this.tier === 3) return { pos: new THREE.Vector3(0, this.world.altarY, 0), label: 'Altar', text: 'Return to the Altar' };
     if (this.trial) { const b = this.world.beacons[this.trial.i]; return { pos: new THREE.Vector3(b.x, b.y + 6, b.z), label: '', text: `Defend the flame — wave ${Math.min(this.trial.wave + 1, 3)}/3` }; }
     let best = null, bd = Infinity;
@@ -721,11 +940,14 @@ class Game {
     this.miniCtx = this.mini.getContext('2d');
     const bg = document.createElement('canvas'); bg.width = bg.height = 256;
     const ctx = bg.getContext('2d'), img = ctx.createImageData(256, 256);
+    const T = this.world.theme.ground, toSRGB = (hex) => new THREE.Color().setRGB(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255, THREE.LinearSRGBColorSpace);
+    const water = toSRGB(this.world.theme.water), sand = toSRGB(T.sand), grass = toSRGB(T.grassA).lerp(toSRGB(T.grassB), 0.5), rock = toSRGB(T.rock);
     for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
       const wx = (x / 256 - 0.5) * ISLAND_R * 2.1, wz = (y / 256 - 0.5) * ISLAND_R * 2.1;
       const h = this.world.height(wx, wz);
-      let c;
-      if (h < 0.1) c = [40, 60, 100, 160]; else if (h < 1.4) c = [200, 170, 120, 255]; else if (h < 10) c = [70 + h * 3, 120 + h * 2, 60, 255]; else c = [120 + h * 2, 110 + h * 2, 120 + h * 2, 255];
+      let col;
+      if (h < 0.1) col = water; else if (h < 1.4) col = sand; else if (h < 10) col = grass.clone().multiplyScalar(0.8 + h * 0.04); else col = rock.clone().multiplyScalar(1 + (h - 10) * 0.05);
+      const c = [Math.min(255, col.r * 255), Math.min(255, col.g * 255), Math.min(255, col.b * 255), h < 0.1 ? 160 : 255];
       const o = (y * 256 + x) * 4; img.data.set(c, o);
     }
     ctx.putImageData(img, 0, 0);
@@ -762,10 +984,14 @@ class Game {
     $('hp-fill').style.width = (p.hp / p.maxHp) * 100 + '%';
     $('hp-text').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
     $('ember-fill').style.width = (p.ember / p.maxEmber) * 100 + '%';
+    $('exp-fill').style.width = (p.exp / p.expToNext) * 100 + '%';
+    $('hero-tag').textContent = `${p.name || 'Wanderer'}  Lv ${p.level}`;
+    $('btn-s1').style.setProperty('--cd', String((p.skillCd[p.skillSlots[0]] || 0) / (SKILLS[p.skillSlots[0]]?.cd || 1)));
+    $('btn-s2').style.setProperty('--cd', String((p.skillCd[p.skillSlots[1]] || 0) / (SKILLS[p.skillSlots[1]]?.cd || 1)));
     const ready = p.ember >= p.maxEmber;
     $('btn-nova').classList.toggle('ready', ready);
     $('btn-nova').style.setProperty('--charge', String(p.ember / p.maxEmber));
-    $('btn-dash').style.setProperty('--cd', String(p.dashCd / 0.75));
+    $('btn-dash').style.setProperty('--cd', String(p.dashCd / (0.75 * p.dashCdMul)));
     $('score').textContent = Math.round(this.score).toLocaleString();
     $('relics').textContent = `◆ ${this.relicsFound} / ${this.world.relics.length}`;
     const c = $('combo');
@@ -774,6 +1000,7 @@ class Game {
       const pips = $('pips').children;
       this.world.beacons.forEach((b, i) => pips[i].classList.toggle('lit', b.lit));
       if (this.state === 'playing' || force) $('obj-text').textContent = this.objective().text;
+      $('floor-label').textContent = `Floor ${this.floor} · ${this.world.theme.name}`;
     }
     const boss = this.boss && !this.boss.dead && this.boss.state !== 'spawn' ? this.boss : null;
     $('bossbar').classList.toggle('show', !!boss);
@@ -811,12 +1038,18 @@ class Game {
       this.adaptResolution(fps);
     }
     this.input.poll();
-    if (this.input.consume('pause')) { if (this.state === 'playing') this.pause(); else if (this.state === 'paused') this.resume(); }
+    if (this.input.consume('pause') || this.input.consume('menu')) { if (this.state === 'playing') this.pause(); else if (this.state === 'paused') this.resume(); }
 
     if (this.state === 'playing') {
       let sdt = dt;
       if (this.hitstop > 0) { this.hitstop -= dt; sdt = dt * 0.06; }
-      this.runTime += dt;
+      this.runTime += dt; this.floorTime += dt;
+      // periodic autosave when it's calm (no trial, no boss, nothing close)
+      this.saveTimer -= dt;
+      if (this.saveTimer <= 0) {
+        const calm = !this.trial && !(this.boss && !this.boss.dead) && !this.nearestEnemy(this.player.pos, 15) && !this.player.dead;
+        if (calm) this.save('auto'); else this.saveTimer = 5;
+      }
       this.player.update(sdt, this.input, this.camYaw, this);
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         if (this.enemies[i].update(sdt)) { this.enemies[i].dispose(); this.enemies.splice(i, 1); }
@@ -847,6 +1080,7 @@ class Game {
     }
     this.updateCamera(this.state === 'paused' ? 0 : dt);
     this.dmg.update(dt);
+    if (this.state === 'playing' || this.state === 'paused') this.plates.update(this.enemies, this.player.pos); else this.plates.clear();
     this.updateHUD();
     this.updateWaypoint();
     if (this.frame % 2 === 0) this.drawMinimap();
@@ -855,6 +1089,7 @@ class Game {
   }
 
   endRun(won) {
+    const lv = this.player.level, clearedFloor = this.floor;
     this.state = won ? 'victory' : 'gameover';
     const score = Math.round(this.score + (won ? Math.max(0, 600 - this.runTime) * 50 : 0));
     const best = store.get('best', 0);
@@ -864,8 +1099,19 @@ class Game {
     const t = Math.floor(this.runTime), time = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     const html = `<div><span>Score</span><b>${score.toLocaleString()}${isBest ? ' ★' : ''}</b></div>
       <div><span>Time</span><b>${time}</b></div><div><span>Hollow slain</span><b>${this.kills}</b></div>
-      <div><span>Best combo</span><b>${this.maxCombo}</b></div><div><span>Beacons</span><b>${this.tier} / 3</b></div><div><span>Relics</span><b>${this.relicsFound} / ${this.world.relics.length}</b></div>`;
+      <div><span>Best combo</span><b>${this.maxCombo}</b></div><div><span>Beacons</span><b>${this.tier} / 3</b></div><div><span>Relics</span><b>${this.relicsFound} / ${this.world.relics.length}</b></div><div><span>Level</span><b>${lv}</b></div>`;
     $(won ? 'victory-stats' : 'gameover-stats').innerHTML = html;
+    if (won) {
+      $('victory-title').textContent = `Floor ${clearedFloor} cleared`;
+      // build the next floor behind the results screen and save, so quitting here keeps the progress
+      this.floor = clearedFloor + 1;
+      this.resetRun({ keepHero: true });
+      this.save('ascend');
+      $('btn-again').innerHTML = `Ascend to Floor ${this.floor} <small>${this.world.theme.name}</small>`;
+    } else {
+      const has = this.slot !== null && readSlot(this.slot);
+      $('btn-retry').textContent = has ? 'Continue from last save' : 'Try again';
+    }
     this.show(won ? 'victory' : 'gameover');
   }
 }

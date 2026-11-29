@@ -25,11 +25,14 @@
     <div id="stats">
       <button id="btn-pause" aria-label="Pause">❚❚</button>
       <div class="bars">
+        <div id="hero-tag">Wanderer  Lv 1</div>
         <div class="bar hp"><div id="hp-fill"></div><span id="hp-text">100 / 100</span></div>
         <div class="bar ember"><div id="ember-fill"></div></div>
+        <div class="bar exp"><div id="exp-fill"></div></div>
       </div>
     </div>
     <div id="objective">
+      <div id="floor-label">Floor 1</div>
       <div id="pips"><i></i><i></i><i></i></div>
       <div id="obj-text">Relight the beacons</div>
     </div>
@@ -44,6 +47,8 @@
     <div id="waypoint"><i></i><span></span></div>
     <div id="banner"></div>
     <div id="hint"></div>
+    <div id="skill-callout"></div>
+    <div id="save-ind"></div>
   </div>
 
   <!-- Touch controls -->
@@ -53,17 +58,23 @@
     <button class="act" id="btn-jump" data-action="jump" aria-label="Jump"><em>⤒</em></button>
     <button class="act" id="btn-dash" data-action="dash" aria-label="Dash"><em>»</em></button>
     <button class="act" id="btn-attack" data-action="attack" aria-label="Attack"><em>⚔</em></button>
+    <button class="act skill" id="btn-s1" data-action="skill1" aria-label="Sword Skill 1" hidden><em>◎</em></button>
+    <button class="act skill" id="btn-s2" data-action="skill2" aria-label="Sword Skill 2" hidden><em>⌃</em></button>
   </div>
 
   <!-- Screens -->
   <section id="title" class="screen show">
     <div class="logo">EMBER<span>FALL</span></div>
     <p class="tag">The Hollow have smothered the island's flames.<br/>Relight the three beacons. Face the Warden.</p>
-    <button id="btn-start" class="primary">Begin</button>
+    <div class="title-actions">
+      <button id="btn-continue" class="primary" hidden>Continue</button>
+      <button id="btn-start" class="primary">Play</button>
+    </div>
     <div class="howto">
       <div><b>Left thumb</b> move</div><div><b>Right drag</b> camera</div>
       <div><b>⚔</b> 3-hit combo · tap screen to strike</div><div><b>»</b> dash (invulnerable)</div>
-      <div><b>⤒</b> jump the Warden's shockwaves</div><div><b>✹</b> Ember Nova when charged</div>
+      <div><b>⤒</b> jump the boss's shockwaves</div><div><b>✹</b> Ember Nova when charged</div>
+      <div><b>◎ ⌃</b> Sword Skills (unlock by level)</div><div><b>Two-finger swipe down</b> status menu</div>
     </div>
     <div class="best">Best <b id="best">0</b></div>
     <p class="hint">Tip: Share → Add to Home Screen for full-screen play. Landscape recommended.</p>
@@ -72,27 +83,40 @@
     <h2 class="gold">Choose an Ember Boon</h2>
     <div id="boon-cards"></div>
   </section>
-  <section id="pause" class="screen">
-    <h2>Paused</h2>
-    <div class="opts">
+  <section id="slots" class="screen">
+    <h2>Choose a save slot</h2>
+    <div id="slot-list"></div>
+    <button id="btn-slots-back">Back</button>
+  </section>
+  <section id="pause" class="screen menu">
+    <div class="menu-head"><b id="m-name"></b><span id="m-floor"></span></div>
+    <div class="tabs"><button data-tab="status" class="on">Status</button><button data-tab="skills">Sword Skills</button><button data-tab="settings">Settings</button></div>
+    <div class="tab" id="tab-status"></div>
+    <div class="tab" id="tab-skills" hidden></div>
+    <div class="tab opts" id="tab-settings" hidden>
       <div>Graphics <button id="opt-quality">High</button></div>
       <div>Sound <button id="opt-sound">On</button></div>
       <div><label for="opt-sens">Camera speed</label> <input id="opt-sens" type="range" min="0.4" max="2.2" step="0.1" /></div>
       <div>Invert camera Y <button id="opt-invert">Off</button></div>
       <div>Action buttons <button id="opt-lefty">Right</button></div>
     </div>
-    <button id="btn-resume" class="primary">Resume</button>
-    <button id="btn-restart">Restart</button>
+    <div class="menu-actions">
+      <button id="btn-resume" class="primary">Resume</button>
+      <button id="btn-save">Save</button>
+      <button id="btn-quit">Save &amp; quit</button>
+    </div>
   </section>
   <section id="gameover" class="screen">
     <h2>The flame fades…</h2>
     <div id="gameover-stats" class="statlist"></div>
-    <button id="btn-retry" class="primary">Rise again</button>
+    <button id="btn-retry" class="primary">Continue from last save</button>
+    <button id="btn-go-title">Title screen</button>
   </section>
   <section id="victory" class="screen">
-    <h2 class="gold">Emberfall is saved</h2>
+    <h2 class="gold" id="victory-title">Floor cleared</h2>
     <div id="victory-stats" class="statlist"></div>
-    <button id="btn-again" class="primary">Play again</button>
+    <button id="btn-again" class="primary">Ascend</button>
+    <button id="btn-win-title">Save &amp; return to title</button>
   </section>
   <script type="module" src="./src/main.js"></script>
 </body>

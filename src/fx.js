@@ -146,3 +146,35 @@ export class DamageNumbers {
   }
   clear() { for (const d of this.list) d.el.remove(); this.list = []; }
 }
+
+// Floating MMO-style nameplates over enemies: name, level and HP bar.
+export class Nameplates {
+  constructor(container, camera) {
+    this.container = container; this.camera = camera; this.map = new Map(); this.v = new THREE.Vector3();
+  }
+  update(enemies, focus) {
+    const w = window.innerWidth, h = window.innerHeight, seen = new Set();
+    for (const e of enemies) {
+      if (e.dead || e.cfg.boss) continue;
+      const d = e.pos.distanceTo(focus);
+      if (d > 24) continue;
+      seen.add(e);
+      let el = this.map.get(e);
+      if (!el) {
+        el = document.createElement('div'); el.className = 'plate';
+        el.innerHTML = `<div class="pn"><b>${e.name}</b> <i>Lv ${e.level}</i></div><div class="pb"><div></div></div>`;
+        el._fill = el.querySelector('.pb div');
+        this.container.appendChild(el); this.map.set(e, el);
+      }
+      this.v.set(e.pos.x, e.pos.y + (e.type === 'wisp' ? 3.4 : 2.3) * e.cfg.scale, e.pos.z).project(this.camera);
+      if (this.v.z > 1) { el.style.opacity = '0'; continue; }
+      const x = (this.v.x * 0.5 + 0.5) * w, y = (-this.v.y * 0.5 + 0.5) * h;
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+      el.style.opacity = String(Math.min(1, (24 - d) / 6));
+      el._fill.style.width = Math.max(0, e.hp / e.maxHp) * 100 + '%';
+      el.classList.toggle('danger', e.state === 'windup');
+    }
+    for (const [e, el] of this.map) if (!seen.has(e)) { el.remove(); this.map.delete(e); }
+  }
+  clear() { for (const el of this.map.values()) el.remove(); this.map.clear(); }
+}

@@ -31,7 +31,7 @@ export class Input {
       btn.addEventListener('mouseleave', up);
     });
 
-    const keymap = { Space: 'jump', KeyJ: 'attack', KeyK: 'dash', ShiftLeft: 'dash', KeyL: 'nova', KeyE: 'nova', Escape: 'pause', KeyP: 'pause' };
+    const keymap = { KeyU: 'skill1', KeyI: 'skill2', Tab: 'menu', Space: 'jump', KeyJ: 'attack', KeyK: 'dash', ShiftLeft: 'dash', KeyL: 'nova', KeyE: 'nova', Escape: 'pause', KeyP: 'pause' };
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       this.keys.add(e.code);
@@ -51,6 +51,8 @@ export class Input {
 
   onTouchStart(e) {
     e.preventDefault();
+    // two-finger downward swipe opens the status menu
+    if (e.touches.length === 2) this.swipe = { y: (e.touches[0].clientY + e.touches[1].clientY) / 2, done: false };
     for (const t of e.changedTouches) {
       const leftSide = this.lefty ? t.clientX > window.innerWidth * 0.55 : t.clientX < window.innerWidth * 0.45;
       if (leftSide && this.joyTouch === null) {
@@ -65,6 +67,10 @@ export class Input {
   }
   onTouchMove(e) {
     e.preventDefault();
+    if (this.swipe && e.touches.length === 2 && !this.swipe.done) {
+      const y = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      if (y - this.swipe.y > 70) { this.swipe.done = true; this.pressed.add('menu'); }
+    }
     for (const t of e.changedTouches) {
       if (this.joyTouch && t.identifier === this.joyTouch.id) {
         let dx = t.clientX - this.joyTouch.ox, dy = t.clientY - this.joyTouch.oy;
@@ -88,6 +94,7 @@ export class Input {
   }
   onTouchEnd(e) {
     e.preventDefault();
+    if (e.touches.length < 2) this.swipe = null;
     for (const t of e.changedTouches) {
       if (this.joyTouch && t.identifier === this.joyTouch.id) {
         this.joyTouch = null; this.move.x = 0; this.move.y = 0;

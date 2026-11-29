@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { damp, angleDamp, clamp } from './noise.js';
 
+const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling' };
+const BASE_LV = { husk: 1, brute: 4, wisp: 2, shard: 2, warden: 6 };
+export const BOSS_NAMES = ['The Warden', 'Rimebound Sentinel', 'Thornmother', 'Cinder Tyrant', 'Astral Colossus'];
+export const EXP = { husk: 20, brute: 60, wisp: 26, shard: 18, warden: 600 };
+
 const TYPES = {
   husk:   { hp: 45,  speed: 3.6, radius: 0.55, scale: 1.0, dmg: 10, range: 1.7, windup: 0.55, cooldown: 1.2, score: 100, ember: 6, color: 0x8a3aff },
   brute:  { hp: 160, speed: 2.4, radius: 1.0,  scale: 1.75, dmg: 22, range: 2.9, windup: 0.95, cooldown: 2.0, score: 300, ember: 14, color: 0xff3a6a },
@@ -101,9 +106,12 @@ export class Enemy {
   constructor(game, type, x, z, opts = {}) {
     this.game = game; this.type = type;
     const cfg = { ...TYPES[type] };
-    const tier = opts.tier ?? 0;
-    cfg.hp = Math.round(cfg.hp * (1 + tier * 0.35));
-    cfg.dmg = Math.round(cfg.dmg * (1 + tier * 0.2));
+    const tier = opts.tier ?? 0, floor = game.floor || 1;
+    cfg.hp = Math.round(cfg.hp * (1 + tier * 0.35) * (1 + (floor - 1) * 0.6));
+    cfg.dmg = Math.round(cfg.dmg * (1 + tier * 0.2) * (1 + (floor - 1) * 0.3));
+    this.level = (floor - 1) * 6 + BASE_LV[type] + tier * 2;
+    this.name = cfg.boss ? BOSS_NAMES[(floor - 1) % BOSS_NAMES.length] : NAMES[type];
+    this.exp = Math.round(EXP[type] * (1 + (floor - 1) * 0.5) * (1 + tier * 0.25));
     this.cfg = cfg;
     this.hp = cfg.hp; this.maxHp = cfg.hp;
     this.pos = new THREE.Vector3(x, game.world.height(x, z), z);

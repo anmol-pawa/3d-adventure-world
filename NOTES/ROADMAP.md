@@ -1,20 +1,23 @@
 # Roadmap (auto-resume reads this; check items off as they land)
 
 ## Done
-- [x] Core game: world, hero, combat, 3 enemy types, beacon trials, Warden boss, HUD, audio
-- [x] Camera occlusion dither, lunge/aim assist
-- [x] Single-file artifact build + smoke test
+- [x] Core game: world, hero, combat, enemy types, beacon trials, boss, HUD, audio
+- [x] Camera occlusion dither, lunge/aim assist, adaptive resolution
+- [x] PWA (icons, manifest, offline SW) + native iOS Capacitor project
+- [x] Ember Boons, flame wave, wildfire, relics, sky restoration, tutorial hints
+- [x] Shardlings, boss phase 3 meteor storm, settings (camera speed, invert Y, left-handed)
+- [x] Save slots (3, named): autosave on beacon/boon/relic/level/ascend/background + every 30 s when calm; Continue on title; continue-from-save after death
+- [x] MMO-style progression (inspired by SAO, original content): levels + EXP, enemy nameplates with Lv/HP, Sword Skills (Horizon Sweep, Rising Arc, Lancer's Rush, Ember Cascade) with cooldowns + post-motion delay, 2 equip slots
+- [x] Floor ascent: 5 themed floors cycling with rising difficulty, each with its own named floor boss
+- [x] Status menu (Status / Sword Skills / Settings, Save, Save & quit) — opens with two-finger swipe down
 
 ## Next (in priority order)
-- [x] PWA polish: app icons, manifest, offline service worker
-- [ ] Haptics-like feedback on iOS (visual pulse; iOS Safari lacks vibrate)
-- [x] Ember Boons: pick 1 of 3 perks after each beacon (9 boons incl. Flame Wave, Wildfire, Phoenix)
-- [x] Sky brightens as beacons are lit; light pillars at lit beacons
-- [ ] Lock-on target toggle (tap enemy / button) + target reticle
-- [x] Shardlings (exploding, hurt other Hollow too) + Warden phase 3 meteor storm
-- [x] 6 hidden relics (exploration reward, shown on minimap when near)
-- [x] First-run contextual tutorial hints
-- [x] Adaptive resolution when fps drops (grass LOD still todo)
-- [x] Native iOS wrapper (Capacitor, ios/) — landscape, fullscreen, 120Hz, icon + splash
-- [x] Settings: camera speed, invert Y, left-handed buttons
-- [ ] Achievements + run stats persisted
+- [ ] Skill mastery: each Sword Skill levels with use (more damage, shorter cooldown)
+- [ ] Loot + equipment: weapon drops with rarity (damage/crit/skill-cooldown rolls), equip in menu, saved per slot
+- [ ] Floor boss: stacked HP bars (×N) and a "floor gate" door at the altar after victory instead of a results screen
+- [ ] Companion NPC ally on later floors (AI partner who fights alongside, switch-attack mechanic)
+- [ ] Safe-zone town hub between floors (shop to spend score/col on potions, upgrades)
+- [ ] Hi-res texture/lighting pass: grass wind sway shader, god rays, better water reflections
+- [ ] Lock-on target toggle + reticle
+- [ ] Achievements + per-slot stats screen
+- [ ] Save export/import code (move saves between devices)

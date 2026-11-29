@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { damp, angleDamp, clamp } from './noise.js';
+import { SKILLS } from './skills.js';
 
 const SWINGS = [
   // arm euler from -> to, duration, damage, range, arc(rad), lunge, knockback
@@ -142,13 +143,18 @@ export class Player {
     this.damageMul = 1; this.speedMul = 1; this.dashCdMul = 1; this.emberMul = 1;
     this.lifesteal = 0; this.revive = 0; this.flameWave = 0; this.armor = 0; this.ignite = 0;
     this.maxHp = 100; this.boons = [];
+    this.level = 1; this.exp = 0;
+    this.skillSlots = ['sweep', null]; this.skillCd = {};
   }
+
+  get expToNext() { return 60 + this.level * 45; }
 
   reset() {
     this.resetStats();
     this.pos.set(0, 6, 7); this.vel.set(0, 0, 0); this.yaw = Math.PI;
     this.hp = this.maxHp; this.ember = 0; this.attack = null; this.dashT = 0; this.dashCd = 0;
     this.invuln = 0; this.dead = false; this.novaT = 0; this.comboIdx = 0;
+    this.skill = null; this.postDelay = 0;
     this.root.visible = true;
   }
 
@@ -159,7 +165,10 @@ export class Player {
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.comboWindow = Math.max(0, this.comboWindow - dt);
     this.lastHurt += dt;
+    this.postDelay = Math.max(0, this.postDelay - dt);
+    for (const k in this.skillCd) this.skillCd[k] = Math.max(0, this.skillCd[k] - dt);
     if (this.dead) { this.updateTrail(false); return; }
+    if (this.skill || this.postDelay > 0) { this.updateSkill(dt, game); return; }
 
     // Desired move direction relative to camera
     const mx = input.move.x, my = input.move.y;
@@ -184,6 +193,9 @@ export class Player {
     if (input.consume('nova') && this.ember >= this.maxEmber && !this.novaT) {
       this.ember = 0; this.novaT = 0.6; this.attack = null; this.invuln = 0.8;
       game.nova(this);
+    }
+    for (const [i, act] of [[0, 'skill1'], [1, 'skill2']]) {
+      if (input.consume(act)) { this.tryStartSkill(this.skillSlots[i], game); if (this.skill) return; }
     }
     if (input.consume('attack') && !this.novaT) {
       if (!this.attack && this.dashT <= 0) this.startSwing(this.comboWindow > 0 ? (this.comboIdx + 1) % 3 : 0, game);
@@ -240,6 +252,55 @@ export class Player {
     this.animate(dt, mag, game);
   }
 
+  tryStartSkill(id, game) {
+    const def = SKILLS[id];
+    if (!def || def.unlock > this.level || (this.skillCd[id] || 0) > 0 || this.novaT) return;
+    this.attack = null; this.dashT = 0;
+    this.skill = { def, t: 0, next: 0 };
+    this.skillCd[id] = def.cd;
+    const target = game.nearestEnemy(this.pos, 8);
+    if (target) this.yaw = Math.atan2(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
+    const f = this.forward();
+    if (def.lunge) { this.vel.x = f.x * def.lunge; this.vel.z = f.z * def.lunge; }
+    const c = new THREE.Color(def.color);
+    this.bladeMat.emissive.copy(c); this.trailMat.uniforms.uColor.value.copy(c);
+    game.skillCallout(def);
+  }
+
+  // Skill playback: scripted hits, then a brief post-motion delay where the hero can't act.
+  updateSkill(dt, game) {
+    const world = game.world;
+    const sk = this.skill;
+    if (sk) {
+      const def = sk.def; sk.t += dt;
+      const f = this.forward();
+      if (def.dash && sk.t < def.dashT) {
+        this.vel.x = f.x * def.dash; this.vel.z = f.z * def.dash; this.invuln = Math.max(this.invuln, 0.08);
+        game.fx.emit(this.pos.x, this.pos.y + 1, this.pos.z, { count: 3, color: def.color, speed: 1, up: 0.3, size: 0.7, life: 0.35, gravity: 0 });
+      } else {
+        this.vel.x = damp(this.vel.x, 0, 10, dt); this.vel.z = damp(this.vel.z, 0, 10, dt);
+      }
+      while (sk.next < def.hits.length && sk.t >= def.hits[sk.next].t) {
+        game.playerStrike(this, { ...def.hits[sk.next], skill: def });
+        sk.next++;
+      }
+      if (sk.t >= def.dur) {
+        this.skill = null; this.postDelay = def.delay;
+        this.bladeMat.emissive.setHex(0xff7a20); this.trailMat.uniforms.uColor.value.setHex(0xffa040);
+      }
+    } else {
+      this.vel.x = damp(this.vel.x, 0, 10, dt); this.vel.z = damp(this.vel.z, 0, 10, dt);
+    }
+    const prevX = this.pos.x, prevZ = this.pos.z;
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    if (world.height(this.pos.x, this.pos.z) < -0.9) { this.pos.x = prevX; this.pos.z = prevZ; }
+    world.collide(this.pos, this.radius);
+    this.vel.y -= 26 * dt; this.pos.y += this.vel.y * dt;
+    const g2 = Math.max(world.height(this.pos.x, this.pos.z), -0.6);
+    if (this.pos.y <= g2) { this.pos.y = g2; this.vel.y = 0; this.onGround = true; }
+    this.animate(dt, 0, game);
+  }
+
   startSwing(i, game) {
     const s = SWINGS[i];
     this.comboIdx = i;
@@ -288,7 +349,25 @@ export class Player {
 
     // right arm: idle hold vs swing keyframes
     const r = this.armR.pivot.rotation;
-    if (this.attack) {
+    if (this.skill) {
+      const def = this.skill.def, k = clamp(this.skill.t / def.dur, 0, 1);
+      if (def.pose === 'spin') {
+        r.set(-1.5, 0, -1.4);
+        const e = 1 - Math.pow(1 - clamp((k - 0.15) / 0.6, 0, 1), 3);
+        this.body.rotation.y = -e * Math.PI * 2;
+      } else if (def.pose === 'rise') {
+        const e = clamp((k - 0.1) / 0.4, 0, 1);
+        r.set(0.9 - e * 3.8, 0.2, -0.3); this.body.rotation.x = 0.3 - e * 0.5;
+      } else if (def.pose === 'thrust') {
+        r.set(-1.6, 0, -0.1); this.body.rotation.x = 0.45;
+      } else if (def.pose === 'flurry') {
+        const ph = Math.sin(this.skill.t * 26);
+        if (k < 0.75) { r.set(-1.0 + ph * 0.3, ph * 1.4, -1.2); this.body.rotation.y = ph * 0.35; }
+        else { const e = clamp((k - 0.75) / 0.2, 0, 1); r.set(-2.8 + e * 3.6, 0, -0.2); this.body.rotation.y = 0; }
+      }
+    } else if (this.postDelay > 0) {
+      this.body.rotation.y = damp(this.body.rotation.y, 0, 12, dt);
+    } else if (this.attack) {
       const { from, to } = this.attack.s;
       let k = clamp(this.attack.t / this.attack.s.dur, 0, 1);
       // anticipation -> fast strike -> follow through
@@ -316,8 +395,8 @@ export class Player {
     const flick = this.invuln > 0 && this.hurtT > 0 ? (Math.floor(performance.now() / 60) % 2 === 0) : true;
     this.body.visible = flick;
     this.eyeMat.emissiveIntensity = 3 + (this.ember >= this.maxEmber ? Math.sin(performance.now() * 0.01) * 2 + 2 : 0);
-    this.bladeMat.emissiveIntensity = this.attack ? 4 : 1.6;
+    this.bladeMat.emissiveIntensity = this.skill ? 6 : this.attack ? 4 : 1.6;
     this.light.intensity = 5 + (this.ember / this.maxEmber) * 6;
-    this.updateTrail(!!this.attack && this.attack.t / this.attack.s.dur > 0.2 && this.attack.t / this.attack.s.dur < 0.85);
+    this.updateTrail(!!this.skill || (!!this.attack && this.attack.t / this.attack.s.dur > 0.2 && this.attack.t / this.attack.s.dur < 0.85));
   }
 }

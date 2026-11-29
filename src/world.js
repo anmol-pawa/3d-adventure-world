@@ -6,21 +6,30 @@ import { makeOccluder } from './occlusion.js';
 export const WORLD_SIZE = 340;
 export const ISLAND_R = 150;
 
-// Beacon sites on a ring around the central altar
-export const BEACONS = [
-  { name: 'Beacon of Dawn', angle: -Math.PI / 2 + 0.3, dist: 78 },
-  { name: 'Beacon of Tides', angle: Math.PI / 2 + 1.9, dist: 86 },
-  { name: 'Beacon of Embers', angle: Math.PI * 0.15 + 0.4, dist: 92 },
-].map((b) => ({ ...b, x: Math.cos(b.angle) * b.dist, z: Math.sin(b.angle) * b.dist }));
+import { themeFor } from './themes.js';
+
+// Beacon sites on a ring around the central altar; rotated per floor
+function beaconSites(rand) {
+  const rot = rand() * Math.PI * 2;
+  return [
+    { name: 'Beacon of Dawn', angle: -Math.PI / 2 + 0.3 + rot, dist: 76 + rand() * 10 },
+    { name: 'Beacon of Tides', angle: Math.PI / 2 + 1.9 + rot, dist: 80 + rand() * 12 },
+    { name: 'Beacon of Embers', angle: Math.PI * 0.15 + 0.4 + rot, dist: 84 + rand() * 12 },
+  ].map((b) => ({ ...b, x: Math.cos(b.angle) * b.dist, z: Math.sin(b.angle) * b.dist }));
+}
 
 export class World {
-  constructor(scene, seed = 7) {
-    this.scene = scene;
+  constructor(scene, floor = 1) {
+    const seed = floor === 1 ? 7 : 7 + floor * 101;
+    this.scene = scene; this.floor = floor;
+    this.theme = themeFor(floor);
+    this.root = new THREE.Group(); scene.add(this.root);
     this.noise = createNoise2D(seed);
     this.noise2 = createNoise2D(seed * 31 + 5);
     this.rand = mulberry32(seed * 977);
     this.colliders = [];
-    this.flats = [{ x: 0, z: 0, r: 16, h: 4.5 }, ...BEACONS.map((b) => ({ x: b.x, z: b.z, r: 11, h: 0 }))];
+    this.sites = beaconSites(mulberry32(seed * 13 + 1));
+    this.flats = [{ x: 0, z: 0, r: 16, h: 4.5 }, ...this.sites.map((b) => ({ x: b.x, z: b.z, r: 11, h: 0 }))];
     // beacon flats take the natural height at their location (but at least above water)
     for (let i = 1; i < this.flats.length; i++) {
       const f = this.flats[i];
@@ -37,10 +46,17 @@ export class World {
     this.buildMotes();
     this.buildRelics();
     this.restoreTarget = 0; this.restore = 0;
-    this.palettes = [
-      { top: 0x1b1440, mid: 0x8a3a6a, horizon: 0xff9a5a, fog: 0x9a4f6a, density: 0.0062, hemi: 0.9, sun: 2.6 },
-      { top: 0x3a5aa8, mid: 0xd98a8a, horizon: 0xffd8a0, fog: 0xd8a090, density: 0.0042, hemi: 1.25, sun: 3.2 },
-    ];
+    this.palettes = this.theme.palettes;
+    this.applyPalette(0);
+  }
+
+  dispose() {
+    this.scene.remove(this.root);
+    this.root.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+    });
+    if (this.sun.shadow.map) this.sun.shadow.map.dispose();
   }
 
   buildRelics() {
@@ -55,14 +71,14 @@ export class World {
       const a = rand() * Math.PI * 2, r = 30 + rand() * 95;
       const x = Math.cos(a) * r, z = Math.sin(a) * r, h = this.height(x, z);
       if (h < 2.5 || h > 17) continue;
-      if (BEACONS.some((b) => Math.hypot(b.x - x, b.z - z) < 18)) continue;
+      if (this.sites.some((b) => Math.hypot(b.x - x, b.z - z) < 18)) continue;
       if (this.relics.some((o) => Math.hypot(o.x - x, o.z - z) < 38)) continue;
       if (this.colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1.2)) continue;
       const g = new THREE.Group();
       const gem = new THREE.Mesh(geo, mat); gem.scale.y = 1.5; gem.castShadow = true; g.add(gem);
       const ring = new THREE.Mesh(ringGeo, ringMat); g.add(ring);
       g.position.set(x, h + 1.4, z);
-      this.scene.add(g);
+      this.root.add(g);
       this.relics.push({ x, z, y: h + 1.4, group: g, gem, ring, taken: false });
     }
   }
@@ -130,14 +146,14 @@ export class World {
     });
     this.sky = new THREE.Mesh(geo, mat);
     this.sky.frustumCulled = false;
-    this.scene.add(this.sky);
+    this.root.add(this.sky);
     this.scene.fog = new THREE.FogExp2(0x9a4f6a, 0.0062);
   }
 
   buildLights() {
     this.hemi = new THREE.HemisphereLight(0xffc6a0, 0x2a2050, 0.9);
-    this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffb070, 2.6);
+    this.root.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(this.theme.sunColor, 2.6);
     this.sunOffset = this.skyUniforms.sunDir.value.clone().multiplyScalar(60);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -145,7 +161,7 @@ export class World {
     Object.assign(this.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 160 });
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.04;
-    this.scene.add(this.sun, this.sun.target);
+    this.root.add(this.sun, this.sun.target);
   }
 
   buildTerrain() {
@@ -155,8 +171,9 @@ export class World {
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     const c = new THREE.Color();
-    const sand = new THREE.Color(0xe0b080), grassA = new THREE.Color(0x4f8a3c), grassB = new THREE.Color(0x7aa83f),
-      dry = new THREE.Color(0xb08a48), rock = new THREE.Color(0x6e5a66), snow = new THREE.Color(0xf4eef8), seabed = new THREE.Color(0x3a4a6a);
+    const G = this.theme.ground;
+    const sand = new THREE.Color(G.sand), grassA = new THREE.Color(G.grassA), grassB = new THREE.Color(G.grassB),
+      dry = new THREE.Color(G.dry), rock = new THREE.Color(G.rock), snow = new THREE.Color(G.snow), seabed = new THREE.Color(0x3a4a6a);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
       const h = this.height(x, z);
@@ -185,14 +202,14 @@ export class World {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 });
     this.terrain = new THREE.Mesh(geo, mat);
     this.terrain.receiveShadow = true;
-    this.scene.add(this.terrain);
+    this.root.add(this.terrain);
   }
 
   buildWater() {
     const geo = new THREE.PlaneGeometry(1600, 1600, 1, 1);
     geo.rotateX(-Math.PI / 2);
     this.waterUniforms = { uTime: { value: 0 } };
-    const mat = new THREE.MeshStandardMaterial({ color: 0x3b6e9a, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.82 });
+    const mat = new THREE.MeshStandardMaterial({ color: this.theme.water, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.82 });
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = this.waterUniforms.uTime;
       shader.vertexShader = shader.vertexShader
@@ -217,7 +234,7 @@ export class World {
     this.water = new THREE.Mesh(geo, mat);
     this.water.position.y = 0;
     this.water.receiveShadow = true;
-    this.scene.add(this.water);
+    this.root.add(this.water);
   }
 
   canPlace(x, z, minH, maxH, clear = 0) {
@@ -225,7 +242,7 @@ export class World {
     if (h < minH || h > maxH) return false;
     for (const f of this.flats) if (Math.hypot(x - f.x, z - f.z) < f.r + clear) return false;
     // avoid paths between altar and beacons
-    for (const b of BEACONS) {
+    for (const b of this.sites) {
       const t = Math.max(0, Math.min(1, (x * b.x + z * b.z) / (b.x * b.x + b.z * b.z)));
       if (Math.hypot(x - b.x * t, z - b.z * t) < 4.5) return false;
     }
@@ -241,12 +258,12 @@ export class World {
     const c2 = new THREE.ConeGeometry(1.05, 2.0, 7); c2.translate(0, 3.5, 0);
     const c3 = new THREE.ConeGeometry(0.65, 1.5, 7); c3.translate(0, 4.4, 0);
     const paint = (g, hex) => { const col = new THREE.Color(hex); const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = col.r; a[i + 1] = col.g; a[i + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-    const pine = mergeGeometries([paint(trunk, 0x5a3a2a), paint(c1, 0x2f6a3a), paint(c2, 0x3a7c40), paint(c3, 0x4a8c48)].map((g) => g.toNonIndexed()));
+    const pine = mergeGeometries([paint(trunk, this.theme.pine[0]), paint(c1, this.theme.pine[1]), paint(c2, this.theme.pine[2]), paint(c3, this.theme.pine[3])].map((g) => g.toNonIndexed()));
     const treeMat = makeOccluder(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 }));
     // --- round "ember" trees (autumn colors)
     const t2 = new THREE.CylinderGeometry(0.15, 0.25, 2, 5); t2.translate(0, 1, 0);
     const crown = new THREE.IcosahedronGeometry(1.5, 0); crown.translate(0, 2.9, 0);
-    const roundTree = mergeGeometries([paint(t2, 0x4a3024), paint(crown, 0xd9733a)].map((g) => g.toNonIndexed()));
+    const roundTree = mergeGeometries([paint(t2, this.theme.round[0]), paint(crown, this.theme.round[1])].map((g) => g.toNonIndexed()));
 
     const pines = [], rounds = [];
     let tries = 0;
@@ -270,7 +287,7 @@ export class World {
         this.colliders.push({ x: t.x, z: t.z, r: 0.45 * t.s });
       });
       im.castShadow = true; im.receiveShadow = true;
-      this.scene.add(im);
+      this.root.add(im);
       return im;
     };
     place(pine, pines); place(roundTree, rounds);
@@ -294,11 +311,11 @@ export class World {
       if (r.s > 0.7) this.colliders.push({ x: r.x, z: r.z, r: r.s * 0.85 });
     });
     rim.castShadow = true; rim.receiveShadow = true;
-    this.scene.add(rim);
+    this.root.add(rim);
 
     // --- grass tufts (cheap: instanced tiny cones, no shadows)
     const grassGeo = new THREE.ConeGeometry(0.08, 0.6, 3); grassGeo.translate(0, 0.3, 0);
-    const grassMat = new THREE.MeshStandardMaterial({ color: 0x8fbf4a, flatShading: true, roughness: 1 });
+    const grassMat = new THREE.MeshStandardMaterial({ color: this.theme.grass, flatShading: true, roughness: 1 });
     const N = 3500;
     const gim = new THREE.InstancedMesh(grassGeo, grassMat, N);
     let gi = 0; tries = 0;
@@ -311,12 +328,12 @@ export class World {
       dummy.rotation.set((rand() - 0.5) * 0.5, rand() * 6, (rand() - 0.5) * 0.5);
       dummy.scale.setScalar(0.6 + rand() * 0.9); dummy.updateMatrix();
       gim.setMatrixAt(gi, dummy.matrix);
-      gim.setColorAt(gi, gc.setHSL(0.22 + rand() * 0.08, 0.55, 0.35 + rand() * 0.2));
+      gim.setColorAt(gi, gc.set(this.theme.grass).offsetHSL((rand() - 0.5) * 0.06, 0, (rand() - 0.5) * 0.2));
       gi++;
     }
     gim.count = gi;
     gim.receiveShadow = true;
-    this.scene.add(gim);
+    this.root.add(gim);
   }
 
   buildAltar() {
@@ -345,14 +362,14 @@ export class World {
     g.add(this.altarCrystal);
     g.position.y = this.flats[0].h - 0.9;
     this.altar = g;
-    this.scene.add(g);
+    this.root.add(g);
     this.altarY = this.flats[0].h - 0.9 + 1.4;
   }
 
   buildBeacons() {
     const stone = new THREE.MeshStandardMaterial({ color: 0x9a8aa0, flatShading: true, roughness: 0.85 });
     const occStone = makeOccluder(stone.clone());
-    this.beacons = BEACONS.map((b, idx) => {
+    this.beacons = this.sites.map((b, idx) => {
       const g = new THREE.Group();
       const y = this.flats[idx + 1].h;
       g.position.set(b.x, y, b.z);
@@ -374,7 +391,7 @@ export class World {
       flame.position.y = 6.9; flame.visible = false; g.add(flame);
       const light = new THREE.PointLight(0xff8a3a, 0, 30, 1.6);
       light.position.y = 7; g.add(light);
-      this.scene.add(g);
+      this.root.add(g);
       this.colliders.push({ x: b.x, z: b.z, r: 1.1 });
       return { ...b, group: g, y, flame, light, runeMat, lit: false, progress: 0 };
     });
@@ -387,10 +404,10 @@ export class World {
     const p = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { p[i * 3] = (this.rand() - 0.5) * 80; p[i * 3 + 1] = this.rand() * 25; p[i * 3 + 2] = (this.rand() - 0.5) * 80; }
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const mat = new THREE.PointsMaterial({ color: 0xffa060, size: 0.18, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat = new THREE.PointsMaterial({ color: this.theme.motes, size: 0.18, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
     this.motes = new THREE.Points(geo, mat);
     this.motes.frustumCulled = false;
-    this.scene.add(this.motes);
+    this.root.add(this.motes);
   }
 
   lightBeacon(i) {
@@ -401,7 +418,7 @@ export class World {
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.1, 140, 12, 1, true),
         new THREE.MeshBasicMaterial({ color: 0xffa050, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
       beam.position.set(b.x, b.y + 76, b.z);
-      this.scene.add(beam); b.beam = beam;
+      this.root.add(beam); b.beam = beam;
     }
     b.beam.visible = true;
     this.restoreTarget = this.beacons.filter((x) => x.lit).length / 3;
