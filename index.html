@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Emberfall</title>
+  <meta name="description" content="Emberfall — a 3D action-adventure for iPhone. Relight the beacons and defeat the Warden." />
+  <meta name="theme-color" content="#1b1440" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Emberfall" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-180.png" />
+  <link rel="icon" href="./icon-192.png" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="touch-layer"></div>
+  <div id="dmg-layer"></div>
+  <div id="vignette"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="stats">
+      <button id="btn-pause" aria-label="Pause">❚❚</button>
+      <div class="bars">
+        <div class="bar hp"><div id="hp-fill"></div><span id="hp-text">100 / 100</span></div>
+        <div class="bar ember"><div id="ember-fill"></div></div>
+      </div>
+    </div>
+    <div id="objective">
+      <div id="pips"><i></i><i></i><i></i></div>
+      <div id="obj-text">Relight the beacons</div>
+    </div>
+    <div id="topright">
+      <canvas id="minimap"></canvas>
+      <div id="score">0</div>
+      <div id="fps"></div>
+    </div>
+    <div id="bossbar"><div class="name">THE WARDEN</div><div class="bar"><div id="boss-fill"></div></div></div>
+    <div id="combo"><b>0</b><span>combo</span></div>
+    <div id="waypoint"><i></i><span></span></div>
+    <div id="banner"></div>
+  </div>
+
+  <!-- Touch controls -->
+  <div id="joy-base"></div><div id="joy-knob"></div>
+  <div id="buttons">
+    <button class="act" id="btn-nova" data-action="nova" aria-label="Ember Nova"><svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="16"/><circle class="charge" cx="18" cy="18" r="16"/></svg><em>✹</em></button>
+    <button class="act" id="btn-jump" data-action="jump" aria-label="Jump"><em>⤒</em></button>
+    <button class="act" id="btn-dash" data-action="dash" aria-label="Dash"><em>»</em></button>
+    <button class="act" id="btn-attack" data-action="attack" aria-label="Attack"><em>⚔</em></button>
+  </div>
+
+  <!-- Screens -->
+  <section id="title" class="screen show">
+    <div class="logo">EMBER<span>FALL</span></div>
+    <p class="tag">The Hollow have smothered the island's flames.<br/>Relight the three beacons. Face the Warden.</p>
+    <button id="btn-start" class="primary">Begin</button>
+    <div class="howto">
+      <div><b>Left thumb</b> move</div><div><b>Right drag</b> camera</div>
+      <div><b>⚔</b> 3-hit combo · tap screen to strike</div><div><b>»</b> dash (invulnerable)</div>
+      <div><b>⤒</b> jump the Warden's shockwaves</div><div><b>✹</b> Ember Nova when charged</div>
+    </div>
+    <div class="best">Best <b id="best">0</b></div>
+    <p class="hint">Tip: Share → Add to Home Screen for full-screen play. Landscape recommended.</p>
+  </section>
+  <section id="pause" class="screen">
+    <h2>Paused</h2>
+    <div class="opts">
+      <div>Graphics <button id="opt-quality">High</button></div>
+      <div>Sound <button id="opt-sound">On</button></div>
+    </div>
+    <button id="btn-resume" class="primary">Resume</button>
+    <button id="btn-restart">Restart</button>
+  </section>
+  <section id="gameover" class="screen">
+    <h2>The flame fades…</h2>
+    <div id="gameover-stats" class="statlist"></div>
+    <button id="btn-retry" class="primary">Rise again</button>
+  </section>
+  <section id="victory" class="screen">
+    <h2 class="gold">Emberfall is saved</h2>
+    <div id="victory-stats" class="statlist"></div>
+    <button id="btn-again" class="primary">Play again</button>
+  </section>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

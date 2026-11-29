@@ -1,0 +1,415 @@
+import * as THREE from 'three';
+import { createNoise2D, fbm, mulberry32, smoothstep, lerp } from './noise.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeOccluder } from './occlusion.js';
+
+export const WORLD_SIZE = 340;
+export const ISLAND_R = 150;
+
+// Beacon sites on a ring around the central altar
+export const BEACONS = [
+  { name: 'Beacon of Dawn', angle: -Math.PI / 2 + 0.3, dist: 78 },
+  { name: 'Beacon of Tides', angle: Math.PI / 2 + 1.9, dist: 86 },
+  { name: 'Beacon of Embers', angle: Math.PI * 0.15 + 0.4, dist: 92 },
+].map((b) => ({ ...b, x: Math.cos(b.angle) * b.dist, z: Math.sin(b.angle) * b.dist }));
+
+export class World {
+  constructor(scene, seed = 7) {
+    this.scene = scene;
+    this.noise = createNoise2D(seed);
+    this.noise2 = createNoise2D(seed * 31 + 5);
+    this.rand = mulberry32(seed * 977);
+    this.colliders = [];
+    this.flats = [{ x: 0, z: 0, r: 16, h: 4.5 }, ...BEACONS.map((b) => ({ x: b.x, z: b.z, r: 11, h: 0 }))];
+    // beacon flats take the natural height at their location (but at least above water)
+    for (let i = 1; i < this.flats.length; i++) {
+      const f = this.flats[i];
+      f.h = Math.max(2.6, this.rawHeight(f.x, f.z));
+    }
+    this.time = 0;
+    this.buildSky();
+    this.buildLights();
+    this.buildTerrain();
+    this.buildWater();
+    this.buildFoliage();
+    this.buildAltar();
+    this.buildBeacons();
+    this.buildMotes();
+  }
+
+  rawHeight(x, z) {
+    const d = Math.hypot(x, z) / ISLAND_R;
+    const island = smoothstep(1.05, 0.55, d);
+    const n = this.noise;
+    const base = fbm(n, x * 0.011, z * 0.011, 4);
+    const ridge = 1 - Math.abs(fbm(this.noise2, x * 0.008 + 10, z * 0.008 - 4, 3));
+    const mountains = Math.pow(ridge, 3) * 22 * smoothstep(0.35, 0.75, d) * smoothstep(1.0, 0.8, d);
+    let h = island * (3.5 + base * 5 + mountains) - (1 - island) * 7;
+    return h;
+  }
+
+  height(x, z) {
+    let h = this.rawHeight(x, z);
+    for (const f of this.flats) {
+      const d = Math.hypot(x - f.x, z - f.z);
+      if (d < f.r * 1.8) h = lerp(f.h, h, smoothstep(f.r * 0.7, f.r * 1.8, d));
+    }
+    return h;
+  }
+
+  normalAt(x, z, out = new THREE.Vector3()) {
+    const e = 0.5;
+    out.set(this.height(x - e, z) - this.height(x + e, z), 2 * e, this.height(x, z - e) - this.height(x, z + e));
+    return out.normalize();
+  }
+
+  buildSky() {
+    const geo = new THREE.SphereGeometry(900, 32, 16);
+    this.skyUniforms = {
+      top: { value: new THREE.Color(0x1b1440) },
+      mid: { value: new THREE.Color(0x8a3a6a) },
+      horizon: { value: new THREE.Color(0xff9a5a) },
+      sunDir: { value: new THREE.Vector3(-0.6, 0.18, -0.78).normalize() },
+      time: { value: 0 },
+    };
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: this.skyUniforms,
+      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
+      fragmentShader: `
+        uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sunDir; uniform float time;
+        varying vec3 vDir;
+        float hash(vec3 p){ p = fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+        void main(){
+          vec3 d = normalize(vDir);
+          float y = d.y;
+          vec3 col = mix(horizon, mid, smoothstep(-0.05, 0.25, y));
+          col = mix(col, top, smoothstep(0.2, 0.75, y));
+          float s = max(dot(d, sunDir), 0.0);
+          col += vec3(1.0,0.55,0.25) * pow(s, 8.0) * 0.6 + vec3(1.0,0.8,0.5) * pow(s, 400.0) * 6.0;
+          // stars
+          vec3 sp = floor(d * 300.0);
+          float st = step(0.997, hash(sp)) * smoothstep(0.25, 0.7, y) * (0.6 + 0.4*sin(time*2.0 + hash(sp+1.0)*30.0));
+          col += vec3(st);
+          // below horizon fade to sea haze
+          col = mix(col, vec3(0.25,0.14,0.22), smoothstep(0.0, -0.3, y));
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    });
+    this.sky = new THREE.Mesh(geo, mat);
+    this.sky.frustumCulled = false;
+    this.scene.add(this.sky);
+    this.scene.fog = new THREE.FogExp2(0x9a4f6a, 0.0062);
+  }
+
+  buildLights() {
+    this.hemi = new THREE.HemisphereLight(0xffc6a0, 0x2a2050, 0.9);
+    this.scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(0xffb070, 2.6);
+    this.sunOffset = this.skyUniforms.sunDir.value.clone().multiplyScalar(60);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    const s = 34;
+    Object.assign(this.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 160 });
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.04;
+    this.scene.add(this.sun, this.sun.target);
+  }
+
+  buildTerrain() {
+    const seg = 220;
+    const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, seg, seg);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    const c = new THREE.Color();
+    const sand = new THREE.Color(0xe0b080), grassA = new THREE.Color(0x4f8a3c), grassB = new THREE.Color(0x7aa83f),
+      dry = new THREE.Color(0xb08a48), rock = new THREE.Color(0x6e5a66), snow = new THREE.Color(0xf4eef8), seabed = new THREE.Color(0x3a4a6a);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const h = this.height(x, z);
+      pos.setY(i, h);
+    }
+    geo.computeVertexNormals();
+    const nrm = geo.attributes.normal;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), h = pos.getY(i);
+      const slope = 1 - nrm.getY(i);
+      const v = this.noise(x * 0.05, z * 0.05) * 0.5 + 0.5;
+      if (h < 0.2) c.copy(seabed).lerp(sand, smoothstep(-4, 0.2, h));
+      else if (h < 1.4) c.copy(sand);
+      else {
+        c.copy(grassA).lerp(grassB, v);
+        c.lerp(dry, smoothstep(0.3, 0.9, this.noise2(x * 0.02, z * 0.02)) * 0.6);
+        c.lerp(rock, smoothstep(0.18, 0.4, slope));
+        c.lerp(rock, smoothstep(9, 13, h));
+        c.lerp(snow, smoothstep(16, 19, h) * (1 - smoothstep(0.35, 0.6, slope)));
+      }
+      // subtle per-vertex jitter for the faceted low-poly look
+      const j = (this.rand() - 0.5) * 0.06;
+      colors[i * 3] = c.r + j; colors[i * 3 + 1] = c.g + j; colors[i * 3 + 2] = c.b + j;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 });
+    this.terrain = new THREE.Mesh(geo, mat);
+    this.terrain.receiveShadow = true;
+    this.scene.add(this.terrain);
+  }
+
+  buildWater() {
+    const geo = new THREE.PlaneGeometry(1600, 1600, 1, 1);
+    geo.rotateX(-Math.PI / 2);
+    this.waterUniforms = { uTime: { value: 0 } };
+    const mat = new THREE.MeshStandardMaterial({ color: 0x3b6e9a, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.82 });
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = this.waterUniforms.uTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform float uTime;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          {
+            vec2 p = vWPos.xz;
+            float a = sin(p.x*0.35 + uTime*1.3) * cos(p.y*0.3 - uTime*1.1);
+            float b = sin(p.x*0.9 - p.y*0.7 + uTime*2.1) * 0.5;
+            vec3 pn = normalize(vec3(a*0.18 + b*0.1, 1.0, cos(p.x*0.4 - uTime)*0.12 + b*0.1));
+            normal = normalize((viewMatrix * vec4(pn, 0.0)).xyz);
+          }`)
+        .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+          float r = length(vWPos.xz) / ${ISLAND_R.toFixed(1)};
+          float shore = smoothstep(0.92, 0.7, r) * smoothstep(0.35, 0.55, r);
+          float foam = shore * smoothstep(0.75, 1.0, sin(r*90.0 - uTime*1.6)*0.5+0.5);
+          gl_FragColor.rgb += vec3(foam * 0.35);`);
+    };
+    this.water = new THREE.Mesh(geo, mat);
+    this.water.position.y = 0;
+    this.water.receiveShadow = true;
+    this.scene.add(this.water);
+  }
+
+  canPlace(x, z, minH, maxH, clear = 0) {
+    const h = this.height(x, z);
+    if (h < minH || h > maxH) return false;
+    for (const f of this.flats) if (Math.hypot(x - f.x, z - f.z) < f.r + clear) return false;
+    // avoid paths between altar and beacons
+    for (const b of BEACONS) {
+      const t = Math.max(0, Math.min(1, (x * b.x + z * b.z) / (b.x * b.x + b.z * b.z)));
+      if (Math.hypot(x - b.x * t, z - b.z * t) < 4.5) return false;
+    }
+    return true;
+  }
+
+  buildFoliage() {
+    const rand = this.rand;
+    const dummy = new THREE.Object3D();
+    // --- pine trees: two-tier cones + trunk, merged into one geometry with vertex colors
+    const trunk = new THREE.CylinderGeometry(0.18, 0.28, 1.6, 6); trunk.translate(0, 0.8, 0);
+    const c1 = new THREE.ConeGeometry(1.4, 2.4, 7); c1.translate(0, 2.4, 0);
+    const c2 = new THREE.ConeGeometry(1.05, 2.0, 7); c2.translate(0, 3.5, 0);
+    const c3 = new THREE.ConeGeometry(0.65, 1.5, 7); c3.translate(0, 4.4, 0);
+    const paint = (g, hex) => { const col = new THREE.Color(hex); const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = col.r; a[i + 1] = col.g; a[i + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+    const pine = mergeGeometries([paint(trunk, 0x5a3a2a), paint(c1, 0x2f6a3a), paint(c2, 0x3a7c40), paint(c3, 0x4a8c48)].map((g) => g.toNonIndexed()));
+    const treeMat = makeOccluder(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 }));
+    // --- round "ember" trees (autumn colors)
+    const t2 = new THREE.CylinderGeometry(0.15, 0.25, 2, 5); t2.translate(0, 1, 0);
+    const crown = new THREE.IcosahedronGeometry(1.5, 0); crown.translate(0, 2.9, 0);
+    const roundTree = mergeGeometries([paint(t2, 0x4a3024), paint(crown, 0xd9733a)].map((g) => g.toNonIndexed()));
+
+    const pines = [], rounds = [];
+    let tries = 0;
+    while ((pines.length < 420 || rounds.length < 120) && tries++ < 20000) {
+      const x = (rand() - 0.5) * WORLD_SIZE * 0.9, z = (rand() - 0.5) * WORLD_SIZE * 0.9;
+      if (!this.canPlace(x, z, 1.6, 13, 2)) continue;
+      // cluster with noise for forests and clearings
+      const dens = this.noise2(x * 0.025, z * 0.025);
+      if (dens < -0.1) continue;
+      const s = 0.8 + rand() * 0.7;
+      const item = { x, z, s, r: rand() * Math.PI * 2 };
+      if (dens > 0.35 && rounds.length < 120) rounds.push(item); else if (pines.length < 420) pines.push(item);
+    }
+    const place = (geo, list) => {
+      const im = new THREE.InstancedMesh(geo, treeMat, list.length);
+      list.forEach((t, i) => {
+        dummy.position.set(t.x, this.height(t.x, t.z) - 0.15, t.z);
+        dummy.rotation.set((rand() - 0.5) * 0.12, t.r, (rand() - 0.5) * 0.12);
+        dummy.scale.setScalar(t.s); dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+        this.colliders.push({ x: t.x, z: t.z, r: 0.45 * t.s });
+      });
+      im.castShadow = true; im.receiveShadow = true;
+      this.scene.add(im);
+      return im;
+    };
+    place(pine, pines); place(roundTree, rounds);
+
+    // --- rocks
+    const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+    const rockMat = makeOccluder(new THREE.MeshStandardMaterial({ color: 0x8a7a88, flatShading: true, roughness: 0.95 }));
+    const rocks = [];
+    tries = 0;
+    while (rocks.length < 160 && tries++ < 8000) {
+      const x = (rand() - 0.5) * WORLD_SIZE * 0.85, z = (rand() - 0.5) * WORLD_SIZE * 0.85;
+      if (!this.canPlace(x, z, 0.5, 20, 1)) continue;
+      rocks.push({ x, z, s: 0.4 + Math.pow(rand(), 2.5) * 2.6 });
+    }
+    const rim = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length);
+    rocks.forEach((r, i) => {
+      dummy.position.set(r.x, this.height(r.x, r.z) + r.s * 0.2, r.z);
+      dummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+      dummy.scale.set(r.s * (0.8 + rand() * 0.5), r.s * (0.6 + rand() * 0.4), r.s * (0.8 + rand() * 0.5));
+      dummy.updateMatrix(); rim.setMatrixAt(i, dummy.matrix);
+      if (r.s > 0.7) this.colliders.push({ x: r.x, z: r.z, r: r.s * 0.85 });
+    });
+    rim.castShadow = true; rim.receiveShadow = true;
+    this.scene.add(rim);
+
+    // --- grass tufts (cheap: instanced tiny cones, no shadows)
+    const grassGeo = new THREE.ConeGeometry(0.08, 0.6, 3); grassGeo.translate(0, 0.3, 0);
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x8fbf4a, flatShading: true, roughness: 1 });
+    const N = 3500;
+    const gim = new THREE.InstancedMesh(grassGeo, grassMat, N);
+    let gi = 0; tries = 0;
+    const gc = new THREE.Color();
+    while (gi < N && tries++ < 30000) {
+      const x = (rand() - 0.5) * WORLD_SIZE * 0.8, z = (rand() - 0.5) * WORLD_SIZE * 0.8;
+      const h = this.height(x, z);
+      if (h < 1.6 || h > 10) continue;
+      dummy.position.set(x, h - 0.05, z);
+      dummy.rotation.set((rand() - 0.5) * 0.5, rand() * 6, (rand() - 0.5) * 0.5);
+      dummy.scale.setScalar(0.6 + rand() * 0.9); dummy.updateMatrix();
+      gim.setMatrixAt(gi, dummy.matrix);
+      gim.setColorAt(gi, gc.setHSL(0.22 + rand() * 0.08, 0.55, 0.35 + rand() * 0.2));
+      gi++;
+    }
+    gim.count = gi;
+    gim.receiveShadow = true;
+    this.scene.add(gim);
+  }
+
+  buildAltar() {
+    const g = new THREE.Group();
+    const stone = new THREE.MeshStandardMaterial({ color: 0xb7a9b8, flatShading: true, roughness: 0.8 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(9, 10, 1, 12), stone);
+    base.position.y = 0.5; base.receiveShadow = true; g.add(base);
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(5, 5.5, 0.4, 12), stone);
+    inner.position.y = 1.2; inner.receiveShadow = true; g.add(inner);
+    // ring of broken pillars
+    const pillarMat = makeOccluder(stone.clone());
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2, h = 1.2 + ((i * 37) % 5) * 0.55;
+      const p = new THREE.Mesh(new THREE.BoxGeometry(1, h, 1), pillarMat);
+      p.position.set(Math.cos(a) * 8.6, 1 + h / 2, Math.sin(a) * 8.6);
+      p.rotation.y = a; p.castShadow = true; p.receiveShadow = true;
+      g.add(p);
+      this.colliders.push({ x: p.position.x, z: p.position.z, r: 0.8 });
+    }
+    // central dormant crystal
+    const crystalMat = makeOccluder(new THREE.MeshStandardMaterial({ color: 0x2a1a3a, emissive: 0x6a2aff, emissiveIntensity: 0.4, flatShading: true, roughness: 0.2, metalness: 0.5 }));
+    this.altarCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), crystalMat);
+    this.altarCrystal.scale.y = 1.8;
+    this.altarCrystal.position.y = 4.2;
+    this.altarCrystal.castShadow = true;
+    g.add(this.altarCrystal);
+    g.position.y = this.flats[0].h - 0.9;
+    this.altar = g;
+    this.scene.add(g);
+    this.altarY = this.flats[0].h - 0.9 + 1.4;
+  }
+
+  buildBeacons() {
+    const stone = new THREE.MeshStandardMaterial({ color: 0x9a8aa0, flatShading: true, roughness: 0.85 });
+    const occStone = makeOccluder(stone.clone());
+    this.beacons = BEACONS.map((b, idx) => {
+      const g = new THREE.Group();
+      const y = this.flats[idx + 1].h;
+      g.position.set(b.x, y, b.z);
+      const plat = new THREE.Mesh(new THREE.CylinderGeometry(6, 6.6, 0.6, 10), stone);
+      plat.position.y = 0.0; plat.receiveShadow = true; g.add(plat);
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.0, 5, 6), occStone);
+      pillar.position.y = 2.8; pillar.castShadow = true; g.add(pillar);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 0.8, 0.9, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0x5a4a5a, flatShading: true, side: THREE.DoubleSide }));
+      bowl.position.y = 5.6; bowl.castShadow = true; g.add(bowl);
+      // runes around the platform
+      const runeMat = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff7a2a, emissiveIntensity: 0.0 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const r = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 1.2), runeMat);
+        r.position.set(Math.cos(a) * 4.8, 0.32, Math.sin(a) * 4.8); r.rotation.y = -a;
+        g.add(r);
+      }
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.4, 7), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+      flame.position.y = 6.9; flame.visible = false; g.add(flame);
+      const light = new THREE.PointLight(0xff8a3a, 0, 30, 1.6);
+      light.position.y = 7; g.add(light);
+      this.scene.add(g);
+      this.colliders.push({ x: b.x, z: b.z, r: 1.1 });
+      return { ...b, group: g, y, flame, light, runeMat, lit: false, progress: 0 };
+    });
+  }
+
+  buildMotes() {
+    // drifting ember motes in the air around the player (wrap-around volume)
+    const N = 400;
+    const geo = new THREE.BufferGeometry();
+    const p = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { p[i * 3] = (this.rand() - 0.5) * 80; p[i * 3 + 1] = this.rand() * 25; p[i * 3 + 2] = (this.rand() - 0.5) * 80; }
+    geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    const mat = new THREE.PointsMaterial({ color: 0xffa060, size: 0.18, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.motes = new THREE.Points(geo, mat);
+    this.motes.frustumCulled = false;
+    this.scene.add(this.motes);
+  }
+
+  lightBeacon(i) {
+    const b = this.beacons[i];
+    b.lit = true; b.flame.visible = true; b.light.intensity = 60; b.runeMat.emissiveIntensity = 3;
+  }
+
+  update(dt, focus) {
+    this.time += dt;
+    this.waterUniforms.uTime.value = this.time;
+    this.skyUniforms.time.value = this.time;
+    this.sky.position.copy(focus);
+    // shadow camera follows the player for crisp shadows near the action
+    this.sun.position.copy(focus).add(this.sunOffset);
+    this.sun.target.position.copy(focus);
+    this.altarCrystal.rotation.y += dt * 0.5;
+    this.altarCrystal.position.y = 4.2 + Math.sin(this.time * 1.2) * 0.25;
+    for (const b of this.beacons) {
+      if (b.lit) {
+        b.flame.scale.set(1 + Math.sin(this.time * 13 + b.angle) * 0.08, 1 + Math.sin(this.time * 9) * 0.15, 1);
+        b.light.intensity = 55 + Math.sin(this.time * 17) * 8;
+      } else {
+        b.runeMat.emissiveIntensity = b.progress * 3 + (Math.sin(this.time * 2) * 0.5 + 0.5) * 0.25;
+      }
+    }
+    // motes drift and wrap around focus
+    const pos = this.motes.geometry.attributes.position, a = pos.array;
+    for (let i = 0; i < a.length; i += 3) {
+      a[i] += Math.sin(this.time * 0.5 + i) * dt * 0.4;
+      a[i + 1] += dt * (0.3 + (i % 7) * 0.05);
+      a[i + 2] += Math.cos(this.time * 0.4 + i) * dt * 0.4;
+      if (a[i] - focus.x > 40) a[i] -= 80; else if (a[i] - focus.x < -40) a[i] += 80;
+      if (a[i + 2] - focus.z > 40) a[i + 2] -= 80; else if (a[i + 2] - focus.z < -40) a[i + 2] += 80;
+      if (a[i + 1] > focus.y + 22) a[i + 1] = focus.y - 3;
+    }
+    pos.needsUpdate = true;
+  }
+
+  // Resolve circle-vs-circle collision with static props
+  collide(p, radius) {
+    for (const c of this.colliders) {
+      const dx = p.x - c.x, dz = p.z - c.z;
+      const min = c.r + radius;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < min * min && d2 > 1e-6) {
+        const d = Math.sqrt(d2), push = (min - d) / d;
+        p.x += dx * push; p.z += dz * push;
+      }
+    }
+    // invisible wall at the island edge (deep water)
+    const r = Math.hypot(p.x, p.z), maxR = ISLAND_R * 0.93;
+    if (r > maxR) { p.x *= maxR / r; p.z *= maxR / r; }
+  }
+}

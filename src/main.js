@@ -1,0 +1,688 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import './style.css';
+import { World, ISLAND_R } from './world.js';
+import { Player } from './player.js';
+import { Enemy } from './enemies.js';
+import { Particles, Shockwaves, DamageNumbers } from './fx.js';
+import { Input } from './input.js';
+import { Audio } from './audio.js';
+import { clamp, damp, angleDamp } from './noise.js';
+import { occluderUniforms } from './occlusion.js';
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('emberfall.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('emberfall.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+};
+
+class Game {
+  constructor() {
+    this.canvas = $('game');
+    this.quality = store.get('quality', 'high');
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, 1200);
+
+    this.world = new World(this.scene);
+    this.player = new Player(this.scene);
+    this.fx = new Particles(this.scene);
+    this.shockwaves = new Shockwaves(this.scene);
+    this.dmg = new DamageNumbers($('dmg-layer'), this.camera);
+    this.audio = new Audio();
+    this.input = new Input($('touch-layer'));
+    this.audio.setMuted(store.get('muted', false));
+
+    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = [];
+    this.projGeo = new THREE.IcosahedronGeometry(0.32, 1);
+    this.shardGeo = new THREE.OctahedronGeometry(0.16, 0);
+    this.healGeo = new THREE.IcosahedronGeometry(0.25, 0);
+    this.shardMat = new THREE.MeshBasicMaterial({ color: 0xffb050 });
+    this.healMat = new THREE.MeshBasicMaterial({ color: 0x60ff9a });
+    this.hazardGeo = new THREE.CylinderGeometry(1, 1, 0.8, 64, 1, true); this.hazardGeo.translate(0, 0.4, 0);
+
+    occluderUniforms.uCamPos.value = this.camera.position; occluderUniforms.uHeroPos.value = new THREE.Vector3();
+    this.camYaw = 0; this.camPitch = 0.38; this.camTarget = new THREE.Vector3(); this.camDist = 9.5;
+    this.lookIdle = 0; this.shakeAmt = 0; this.hitstop = 0;
+    this.state = 'title';
+    this.setupComposer();
+    this.setupMinimap();
+    this.bindUI();
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'playing') this.pause(); });
+    this.resetRun();
+    this.clock = new THREE.Clock();
+    this.fpsAcc = 0; this.fpsN = 0; this.frame = 0;
+    this.renderer.setAnimationLoop(() => this.tick());
+    $('best').textContent = store.get('best', 0).toLocaleString();
+    window.__game = this; // handy for automated tests
+  }
+
+  setupComposer() {
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(this.renderer, rt);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.55, 0.82);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+  }
+
+  applyQuality() {
+    const high = this.quality === 'high';
+    const dpr = Math.min(window.devicePixelRatio || 1, high ? 2.5 : 1.6);
+    this.renderer.setPixelRatio(dpr);
+    this.composer.setPixelRatio(dpr);
+    const map = high ? 2048 : 1024;
+    if (this.world.sun.shadow.mapSize.x !== map) {
+      this.world.sun.shadow.mapSize.set(map, map);
+      if (this.world.sun.shadow.map) { this.world.sun.shadow.map.dispose(); this.world.sun.shadow.map = null; }
+    }
+    this.bloom.enabled = true;
+    $('opt-quality').textContent = high ? 'High' : 'Battery';
+  }
+
+  resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.applyQuality();
+    this.renderer.setSize(w, h, false);
+    this.composer.setSize(w, h);
+    this.bloom.resolution.set(w / 2, h / 2);
+    this.camera.aspect = w / h;
+    this.portrait = h > w;
+    this.camera.fov = this.portrait ? 72 : 55;
+    this.camera.updateProjectionMatrix();
+    this.fx.setScale(h * this.renderer.getPixelRatio());
+  }
+
+  // ---------- UI
+  bindUI() {
+    const tap = (el, fn) => { el.addEventListener('click', (e) => { e.preventDefault(); this.audio.unlock(); this.audio.play('ui'); fn(); }); };
+    tap($('btn-start'), () => this.start());
+    tap($('btn-retry'), () => { this.resetRun(); this.start(); });
+    tap($('btn-again'), () => { this.resetRun(); this.start(); });
+    tap($('btn-pause'), () => this.pause());
+    tap($('btn-resume'), () => this.resume());
+    tap($('btn-restart'), () => { this.resetRun(); this.start(); });
+    tap($('opt-quality'), () => { this.quality = this.quality === 'high' ? 'battery' : 'high'; store.set('quality', this.quality); this.resize(); });
+    tap($('opt-sound'), () => { const m = !store.get('muted', false); store.set('muted', m); this.audio.setMuted(m); $('opt-sound').textContent = m ? 'Off' : 'On'; });
+    $('opt-sound').textContent = store.get('muted', false) ? 'Off' : 'On';
+    // first touch anywhere unlocks audio on iOS
+    window.addEventListener('touchend', () => this.audio.unlock(), { once: true });
+    window.addEventListener('keydown', (e) => { if (this.state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { this.audio.unlock(); this.start(); } });
+  }
+
+  show(id) { for (const s of ['title', 'pause', 'gameover', 'victory']) $(s).classList.toggle('show', s === id); document.body.classList.toggle('in-game', id === null); }
+
+  banner(text, sub = '', dur = 2.2) {
+    const b = $('banner');
+    b.innerHTML = `<div class="b-main">${text}</div>${sub ? `<div class="b-sub">${sub}</div>` : ''}`;
+    b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+    clearTimeout(this.bannerT); this.bannerT = setTimeout(() => b.classList.remove('show'), dur * 1000);
+  }
+
+  // ---------- run lifecycle
+  resetRun() {
+    for (const e of this.enemies) e.dispose();
+    for (const p of this.projectiles) this.scene.remove(p.mesh);
+    for (const p of this.pickups) this.scene.remove(p.mesh);
+    for (const h of this.hazards) { this.scene.remove(h.mesh); h.mesh.material.dispose(); }
+    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = [];
+    this.dmg.clear();
+    this.player.reset();
+    this.player.pos.y = this.world.height(this.player.pos.x, this.player.pos.z);
+    for (let i = 0; i < this.world.beacons.length; i++) {
+      const b = this.world.beacons[i]; b.lit = false; b.progress = 0; b.flame.visible = false; b.light.intensity = 0; b.runeMat.emissiveIntensity = 0;
+    }
+    this.world.altarCrystal.material.emissiveIntensity = 0.4;
+    this.trial = null; this.boss = null; this.bossTriggered = false;
+    this.spawnTimer = 6; this.runTime = 0; this.score = 0; this.kills = 0;
+    this.combo = 0; this.comboT = 0; this.maxCombo = 0;
+    this.camYaw = this.player.yaw + Math.PI; this.camPitch = 0.38;
+    this.camTarget.copy(this.player.pos);
+    this.gameOverT = 0; this.victoryT = 0;
+    this.updateHUD(true);
+  }
+
+  start() {
+    this.audio.unlock();
+    this.state = 'playing'; this.show(null);
+    this.input.reset();
+    this.clock.getDelta();
+    if (this.runTime === 0) this.banner('Relight the Beacons', 'Three flames hold back the Hollow', 3);
+  }
+  pause() { if (this.state !== 'playing') return; this.state = 'paused'; this.show('pause'); }
+  resume() { this.state = 'playing'; this.show(null); this.input.reset(); this.clock.getDelta(); }
+
+  get tier() { return this.world.beacons.filter((b) => b.lit).length; }
+
+  // ---------- combat API used by player/enemies
+  nearestEnemy(pos, maxD) {
+    let best = null, bd = maxD;
+    for (const e of this.enemies) {
+      if (e.dead || e.state === 'spawn') continue;
+      const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z) - e.radius;
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+  countAlive() { return this.enemies.filter((e) => !e.dead).length; }
+
+  playerStrike(player, s) {
+    const f = player.forward();
+    let hitAny = false, crit = false;
+    for (const e of this.enemies) {
+      if (e.dead || e.state === 'spawn') continue;
+      const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > s.range + e.radius) continue;
+      const dot = (dx * f.x + dz * f.z) / (d || 1);
+      if (d > e.radius + 0.6 && dot < Math.cos(s.arc / 2)) continue;
+      const isCrit = Math.random() < 0.15;
+      const dmg = Math.round(s.dmg * player.damageMul * (isCrit ? 1.8 : 1) * (0.9 + Math.random() * 0.2));
+      const dir = new THREE.Vector3(dx, 0, dz).normalize();
+      const killed = e.takeHit(dmg, dir, s.kb);
+      hitAny = true; crit ||= isCrit;
+      const hp = new THREE.Vector3(e.pos.x, e.pos.y + 1.2 * e.cfg.scale, e.pos.z);
+      this.dmg.spawn(hp, String(dmg), isCrit ? 'crit' : '');
+      this.fx.emit(hp.x - dir.x * e.radius, hp.y, hp.z - dir.z * e.radius, { count: isCrit ? 26 : 14, color: isCrit ? 0xffffff : 0xffb060, speed: 9, up: 2, size: 0.3, life: 0.4, gravity: 10 });
+      this.fx.emit(hp.x, hp.y, hp.z, { count: 6, color: e.cfg.color, speed: 5, up: 2, size: 0.4, life: 0.5, gravity: 8 });
+      player.ember = Math.min(player.maxEmber, player.ember + 2.5);
+      this.addCombo(dmg);
+      if (e.cfg.boss && !killed) this.checkBossPhase(e);
+    }
+    // swings also cut down incoming projectiles
+    for (const p of this.projectiles) {
+      const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+      if (d < s.range + 0.5 && (dx * f.x + dz * f.z) / (d || 1) > 0 && Math.abs(p.pos.y - player.pos.y - 1) < 2) {
+        p.life = 0; this.fx.emit(p.pos.x, p.pos.y, p.pos.z, { count: 14, color: 0xffffff, speed: 6, size: 0.3, life: 0.3 });
+        this.dmg.spawn(p.pos, 'PARRY', 'parry'); this.score += 50; hitAny = true;
+      }
+    }
+    if (s.slam) {
+      const fx = player.pos.x + f.x * 1.8, fz = player.pos.z + f.z * 1.8;
+      this.fx.ring(fx, player.pos.y + 0.2, fz, { count: 26, color: 0xffa040, speed: 7, size: 0.45, life: 0.35 });
+      this.shockwaves.spawn(fx, player.pos.y, fz, { color: 0xffa040, maxR: 3, life: 0.3 });
+    }
+    if (hitAny) {
+      this.hitstop = s.slam || crit ? 0.085 : 0.05;
+      this.shake(s.slam ? 0.45 : 0.22);
+      this.audio.play(crit ? 'crit' : 'hit', s.slam ? 1.3 : 1);
+      this.vibrate(s.slam ? 18 : 8);
+    }
+  }
+
+  nova(player) {
+    const p = player.pos;
+    this.audio.play('nova'); this.shake(1.6); this.hitstop = 0.12; this.vibrate(40);
+    this.shockwaves.spawn(p.x, p.y, p.z, { color: 0xffa040, maxR: 11, life: 0.6 });
+    this.shockwaves.spawn(p.x, p.y, p.z, { color: 0xffffff, maxR: 7, life: 0.4 });
+    this.fx.ring(p.x, p.y + 0.5, p.z, { count: 120, color: 0xff9a40, speed: 18, size: 0.9, life: 0.7 });
+    this.fx.emit(p.x, p.y + 1, p.z, { count: 160, color: 0xffc070, speed: 14, up: 6, size: 0.6, life: 1.2, gravity: 4 });
+    for (const e of this.enemies) {
+      if (e.dead || e.state === 'spawn') continue;
+      const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 10 + e.radius) continue;
+      const dmg = Math.round((e.cfg.boss ? 160 : 95) * player.damageMul * (1 - d / 22));
+      const killed = e.takeHit(dmg, new THREE.Vector3(dx, 0, dz).normalize(), 20);
+      this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 1.5 * e.cfg.scale, e.pos.z), String(dmg), 'crit');
+      this.addCombo(dmg);
+      if (e.cfg.boss && !killed) this.checkBossPhase(e);
+    }
+    for (const pr of this.projectiles) if (pr.pos.distanceTo(p) < 12) pr.life = 0;
+    this.banner('EMBER NOVA', '', 1);
+  }
+
+  addCombo(dmg) {
+    this.combo++; this.comboT = 2.5; this.maxCombo = Math.max(this.maxCombo, this.combo);
+    const mult = 1 + Math.floor(this.combo / 10) * 0.5;
+    this.score += Math.round(dmg * 2 * mult);
+  }
+
+  hurtPlayer(dmg, from, kb = 8) {
+    const p = this.player;
+    if (p.invuln > 0 || p.dead || this.state !== 'playing') return;
+    p.hp -= dmg; p.invuln = 0.8; p.hurtT = 0.8; p.lastHurt = 0;
+    const dir = new THREE.Vector3(p.pos.x - from.x, 0, p.pos.z - from.z).normalize();
+    p.vel.x += dir.x * kb; p.vel.z += dir.z * kb; p.vel.y = Math.max(p.vel.y, kb * 0.35);
+    p.attack = null;
+    this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2, p.pos.z), '-' + dmg, 'hurt');
+    this.fx.emit(p.pos.x, p.pos.y + 1.2, p.pos.z, { count: 18, color: 0xff3040, speed: 6, size: 0.35, life: 0.5, gravity: 8 });
+    this.shake(0.7); this.audio.play('hurt'); this.vibrate(30);
+    this.combo = 0;
+    const v = $('vignette'); v.classList.remove('hit'); void v.offsetWidth; v.classList.add('hit');
+    if (p.hp <= 0) {
+      p.hp = 0; p.dead = true; p.root.visible = false;
+      this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 120, color: 0xffa040, speed: 9, up: 4, size: 0.6, life: 1.5, gravity: 5 });
+      this.gameOverT = 2.0;
+    }
+  }
+
+  vibrate(ms) { try { navigator.vibrate?.(ms); } catch { /* iOS Safari has no vibrate */ } }
+  shake(a) { this.shakeAmt = Math.min(2, this.shakeAmt + a); }
+
+  spawnEnemy(type, x, z, opts = {}) {
+    // keep spawns on land
+    for (let i = 0; i < 8 && this.world.height(x, z) < 0.8; i++) { x *= 0.85; z *= 0.85; }
+    const e = new Enemy(this, type, x, z, { tier: this.tier, ...opts });
+    this.enemies.push(e);
+    return e;
+  }
+
+  spawnProjectile(x, y, z, target, speed, dmg, color, delay = 0) {
+    const mesh = new THREE.Mesh(this.projGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2) }));
+    mesh.position.set(x, y, z);
+    this.scene.add(mesh);
+    const dir = new THREE.Vector3(target.x - x, (target.y + 1) - y, target.z - z).normalize();
+    this.projectiles.push({ mesh, pos: mesh.position, vel: dir.multiplyScalar(speed), dmg: Math.round(dmg), life: 4, delay, color });
+  }
+
+  spawnRingHazard(x, y, z, count, dmg, color) {
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(this.hazardGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      mesh.position.set(x, y, z); mesh.scale.set(0.01, 1, 0.01); mesh.visible = false;
+      this.scene.add(mesh);
+      this.hazards.push({ mesh, r: 1, delay: i * 0.7, speed: 10, maxR: 24, dmg: Math.round(dmg), hit: false });
+    }
+  }
+
+  dropLoot(e) {
+    const n = Math.ceil(e.cfg.ember / 2);
+    for (let i = 0; i < n; i++) this.spawnPickup('shard', e.pos);
+    if (!e.cfg.boss && Math.random() < (this.player.hp < 50 ? 0.35 : 0.15)) this.spawnPickup('heal', e.pos);
+  }
+  spawnPickup(kind, at) {
+    const mesh = new THREE.Mesh(kind === 'shard' ? this.shardGeo : this.healGeo, kind === 'shard' ? this.shardMat : this.healMat);
+    const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 3;
+    mesh.position.set(at.x, at.y + 1.2, at.z);
+    this.scene.add(mesh);
+    this.pickups.push({ kind, mesh, vel: new THREE.Vector3(Math.cos(a) * s, 5 + Math.random() * 3, Math.sin(a) * s), t: 0 });
+  }
+
+  onEnemyKilled(e) {
+    this.kills++; this.score += e.cfg.score * (1 + this.tier * 0.5);
+    this.audio.play('shatter'); this.shake(e.cfg.boss ? 2 : 0.3);
+    this.dropLoot(e);
+    if (e.cfg.boss) {
+      this.hitstop = 0.4;
+      this.victoryT = 3.2;
+      this.banner('THE WARDEN FALLS', 'The island is free', 3.2);
+      this.audio.play('victory');
+      for (const o of this.enemies) if (!o.dead && o !== e) o.die();
+    }
+  }
+
+  checkBossPhase(b) {
+    if (b.phase === 1 && b.hp < b.maxHp * 0.5) {
+      b.phase = 2; b.cfg.speed *= 1.25;
+      this.banner('The Warden is enraged', '', 2); this.audio.play('roar'); this.shake(1.2);
+      b.beginAttack('summon');
+    }
+  }
+
+  // ---------- progression: trials at beacons, ambient spawns, boss
+  updateProgression(dt) {
+    const p = this.player;
+    // start trial when stepping onto an unlit beacon platform
+    if (!this.trial && !this.boss) {
+      for (let i = 0; i < this.world.beacons.length; i++) {
+        const b = this.world.beacons[i];
+        if (!b.lit && Math.hypot(p.pos.x - b.x, p.pos.z - b.z) < 6) {
+          this.trial = { i, wave: 0, waves: 3, next: 0.8, active: false };
+          this.banner(b.name, 'Defend the flame!', 2.4);
+          this.audio.play('trial');
+          break;
+        }
+      }
+    }
+    if (this.trial) {
+      const t = this.trial, b = this.world.beacons[t.i];
+      const trialAlive = this.enemies.some((e) => e.trial && !e.dead);
+      if (!t.active) {
+        t.next -= dt;
+        if (t.next <= 0) {
+          t.active = true;
+          const tier = this.tier, w = t.wave;
+          const husks = 3 + w + tier, wisps = (w > 0 ? 1 : 0) + tier, brutes = (w === 2 ? 1 : 0) + (tier >= 1 && w >= 1 ? 1 : 0) + (tier === 2 ? 1 : 0);
+          const list = [...Array(husks).fill('husk'), ...Array(wisps).fill('wisp'), ...Array(brutes).fill('brute')];
+          list.forEach((type, k) => {
+            const a = (k / list.length) * Math.PI * 2 + Math.random() * 0.5;
+            const r = 9 + Math.random() * 4;
+            this.spawnEnemy(type, b.x + Math.cos(a) * r, b.z + Math.sin(a) * r, { trial: true });
+          });
+          if (w > 0) this.banner(`Wave ${w + 1} / ${t.waves}`, '', 1.4);
+        }
+      } else if (!trialAlive) {
+        t.wave++; t.active = false; t.next = 1.6;
+        b.progress = t.wave / t.waves;
+        if (t.wave >= t.waves) {
+          this.world.lightBeacon(t.i);
+          this.audio.play('beacon'); this.shake(0.8);
+          this.fx.emit(b.x, b.y + 7, b.z, { count: 200, color: 0xffa040, speed: 12, up: 8, size: 0.7, life: 1.6, gravity: 5 });
+          this.shockwaves.spawn(b.x, b.y, b.z, { color: 0xffa040, maxR: 16, life: 0.9 });
+          p.hp = Math.min(p.maxHp, p.hp + 50); p.ember = p.maxEmber;
+          // permanent upgrade per beacon: ember blessing
+          p.damageMul += 0.15; p.maxHp += 15; p.hp += 15;
+          this.score += 2000;
+          const lit = this.tier;
+          if (lit < 3) this.banner('BEACON LIT', `${lit} / 3 — Blade +15%, Vitality +15`, 3);
+          else this.banner('ALL BEACONS LIT', 'Return to the altar…', 3.5);
+          this.trial = null;
+        }
+      }
+    }
+    // boss trigger
+    if (this.tier === 3 && !this.bossTriggered && Math.hypot(p.pos.x, p.pos.z) < 22) {
+      this.bossTriggered = true;
+      this.world.altarCrystal.material.emissiveIntensity = 5;
+      this.banner('THE WARDEN RISES', 'Jump over its shockwaves!', 3);
+      this.boss = this.spawnEnemy('warden', 0, -2, { tier: 0 });
+      this.shake(1);
+    }
+    // ambient roaming spawns (keep the world alive)
+    if (!this.trial && !(this.boss && !this.boss.dead)) {
+      this.spawnTimer -= dt;
+      const cap = 3 + this.tier * 2;
+      if (this.spawnTimer <= 0) {
+        this.spawnTimer = 9 + Math.random() * 6 - this.tier * 1.5;
+        const roaming = this.enemies.filter((e) => !e.dead && !e.trial).length;
+        if (roaming < cap) {
+          const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 8;
+          const cx = p.pos.x + Math.cos(a) * r, cz = p.pos.z + Math.sin(a) * r;
+          const n = 1 + Math.floor(Math.random() * (2 + this.tier));
+          for (let k = 0; k < n; k++) {
+            const roll = Math.random();
+            const type = roll < 0.15 + this.tier * 0.08 && this.tier > 0 ? 'brute' : roll < 0.4 ? 'wisp' : 'husk';
+            this.spawnEnemy(type, cx + (Math.random() - 0.5) * 6, cz + (Math.random() - 0.5) * 6);
+          }
+        }
+      }
+    }
+  }
+
+  objective() {
+    if (this.boss && !this.boss.dead) return { pos: this.boss.pos, label: 'Warden', text: 'Defeat the Warden' };
+    if (this.tier === 3) return { pos: new THREE.Vector3(0, this.world.altarY, 0), label: 'Altar', text: 'Return to the Altar' };
+    if (this.trial) { const b = this.world.beacons[this.trial.i]; return { pos: new THREE.Vector3(b.x, b.y + 6, b.z), label: '', text: `Defend the flame — wave ${Math.min(this.trial.wave + 1, 3)}/3` }; }
+    let best = null, bd = Infinity;
+    for (const b of this.world.beacons) {
+      if (b.lit) continue;
+      const d = Math.hypot(b.x - this.player.pos.x, b.z - this.player.pos.z);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return { pos: new THREE.Vector3(best.x, best.y + 6, best.z), label: best.name.replace('Beacon of ', ''), text: `Relight the ${best.name}` };
+  }
+
+  // ---------- per-frame updates
+  updateCamera(dt) {
+    const p = this.player, inp = this.input;
+    const lookActive = Math.abs(inp.look.dx) + Math.abs(inp.look.dy) > 0;
+    this.camYaw -= inp.look.dx * 0.0065;
+    this.camPitch = clamp(this.camPitch + inp.look.dy * 0.004, 0.08, 1.1);
+    this.lookIdle = lookActive ? 0 : this.lookIdle + dt;
+    const speed = Math.hypot(p.vel.x, p.vel.z);
+    if (this.lookIdle > 1.2 && speed > 2 && !p.attack) this.camYaw = angleDamp(this.camYaw, p.yaw + Math.PI, 0.9, dt);
+    const bossNear = this.boss && !this.boss.dead && this.boss.pos.distanceTo(p.pos) < 30;
+    const targetDist = (bossNear ? 13 : 9.5) + (this.portrait ? 2.5 : 0);
+    this.camDist = damp(this.camDist, targetDist, 2, dt);
+    const tgt = new THREE.Vector3(p.pos.x, p.pos.y + 1.6, p.pos.z);
+    this.camTarget.x = damp(this.camTarget.x, tgt.x, 12, dt);
+    this.camTarget.z = damp(this.camTarget.z, tgt.z, 12, dt);
+    this.camTarget.y = damp(this.camTarget.y, tgt.y, 7, dt);
+    const cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
+    const cam = this.camera.position;
+    cam.set(this.camTarget.x + Math.sin(this.camYaw) * cp * this.camDist, this.camTarget.y + sp * this.camDist, this.camTarget.z + Math.cos(this.camYaw) * cp * this.camDist);
+    const gh = Math.max(this.world.height(cam.x, cam.z), 0) + 0.8;
+    if (cam.y < gh) cam.y = gh;
+    this.shakeAmt = Math.max(0, this.shakeAmt - dt * 3);
+    const s = this.shakeAmt * this.shakeAmt * 0.5;
+    cam.x += (Math.random() - 0.5) * s; cam.y += (Math.random() - 0.5) * s; cam.z += (Math.random() - 0.5) * s;
+    this.camera.lookAt(this.camTarget);
+    occluderUniforms.uCamPos.value = cam;
+    occluderUniforms.uHeroPos.value = this.camTarget;
+  }
+
+  updateProjectiles(dt) {
+    const p = this.player;
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      if (pr.delay > 0) { pr.delay -= dt; continue; }
+      pr.life -= dt;
+      pr.pos.addScaledVector(pr.vel, dt);
+      pr.mesh.rotation.x += dt * 5; pr.mesh.rotation.y += dt * 7;
+      if (this.frame % 2 === 0) this.fx.emit(pr.pos.x, pr.pos.y, pr.pos.z, { count: 1, color: pr.color, speed: 0.5, up: 0, size: 0.5, life: 0.35, gravity: 0 });
+      const d = Math.hypot(pr.pos.x - p.pos.x, pr.pos.y - (p.pos.y + 1), pr.pos.z - p.pos.z);
+      if (d < 0.9 && !p.dead) {
+        if (p.invuln <= 0) this.hurtPlayer(pr.dmg, pr.pos, 5);
+        pr.life = 0;
+      }
+      if (pr.pos.y < this.world.height(pr.pos.x, pr.pos.z)) pr.life = 0;
+      if (pr.life <= 0) {
+        this.fx.emit(pr.pos.x, pr.pos.y, pr.pos.z, { count: 10, color: pr.color, speed: 4, size: 0.35, life: 0.35 });
+        this.scene.remove(pr.mesh); pr.mesh.material.dispose();
+        this.projectiles.splice(i, 1);
+      }
+    }
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      const h = this.hazards[i];
+      if (h.delay > 0) { h.delay -= dt; continue; }
+      h.mesh.visible = true;
+      h.r += h.speed * dt;
+      h.mesh.scale.set(h.r, 1, h.r);
+      h.mesh.material.opacity = 0.85 * (1 - h.r / h.maxR);
+      const d = Math.hypot(p.pos.x - h.mesh.position.x, p.pos.z - h.mesh.position.z);
+      const air = p.pos.y - this.world.height(p.pos.x, p.pos.z);
+      if (!h.hit && Math.abs(d - h.r) < 0.6 && air < 0.7) { h.hit = true; this.hurtPlayer(h.dmg, h.mesh.position, 10); }
+      if (h.r >= h.maxR) { this.scene.remove(h.mesh); h.mesh.material.dispose(); this.hazards.splice(i, 1); }
+    }
+  }
+
+  updatePickups(dt) {
+    const p = this.player;
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const k = this.pickups[i], m = k.mesh;
+      k.t += dt;
+      const toP = new THREE.Vector3(p.pos.x - m.position.x, p.pos.y + 1 - m.position.y, p.pos.z - m.position.z);
+      const d = toP.length();
+      if (k.t > 0.5 && d < 7 && !p.dead) {
+        k.vel.lerp(toP.normalize().multiplyScalar(18), 1 - Math.exp(-8 * dt));
+      } else {
+        k.vel.y -= 18 * dt; k.vel.x *= Math.exp(-2 * dt); k.vel.z *= Math.exp(-2 * dt);
+      }
+      m.position.addScaledVector(k.vel, dt);
+      const gh = this.world.height(m.position.x, m.position.z) + 0.3;
+      if (m.position.y < gh) { m.position.y = gh; k.vel.y = Math.abs(k.vel.y) * 0.4; }
+      m.rotation.y += dt * 4; m.rotation.x += dt * 2;
+      if (d < 1.1 && k.t > 0.3 && !p.dead) {
+        if (k.kind === 'shard') { p.ember = Math.min(p.maxEmber, p.ember + 3); this.score += 10; this.audio.play('pickup'); }
+        else { p.hp = Math.min(p.maxHp, p.hp + 18); this.audio.play('heal'); this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2, p.pos.z), '+18', 'heal'); }
+        this.fx.emit(m.position.x, m.position.y, m.position.z, { count: 6, color: k.kind === 'shard' ? 0xffb050 : 0x60ff9a, speed: 3, size: 0.3, life: 0.3 });
+        this.scene.remove(m); this.pickups.splice(i, 1);
+      } else if (k.t > 25) { this.scene.remove(m); this.pickups.splice(i, 1); }
+    }
+  }
+
+  separateEnemies() {
+    const es = this.enemies;
+    for (let i = 0; i < es.length; i++) {
+      const a = es[i]; if (a.dead) continue;
+      for (let j = i + 1; j < es.length; j++) {
+        const b = es[j]; if (b.dead) continue;
+        const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, min = a.radius + b.radius;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < min * min && d2 > 1e-6) {
+          const d = Math.sqrt(d2), push = (min - d) / d * 0.5;
+          const wa = a.cfg.boss ? 0.1 : 1, wb = b.cfg.boss ? 0.1 : 1;
+          a.pos.x -= dx * push * wa; a.pos.z -= dz * push * wa; b.pos.x += dx * push * wb; b.pos.z += dz * push * wb;
+        }
+      }
+      // keep enemies from overlapping the player
+      const p = this.player;
+      const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z, min = a.radius + p.radius, d2 = dx * dx + dz * dz;
+      if (d2 < min * min && d2 > 1e-6 && a.state !== 'spawn') { const d = Math.sqrt(d2), push = (min - d) / d; p.pos.x += dx * push * 0.6; p.pos.z += dz * push * 0.6; a.pos.x -= dx * push * 0.4; a.pos.z -= dz * push * 0.4; }
+    }
+  }
+
+  // ---------- HUD
+  setupMinimap() {
+    const size = 160;
+    this.mini = $('minimap'); this.mini.width = this.mini.height = size;
+    this.miniCtx = this.mini.getContext('2d');
+    const bg = document.createElement('canvas'); bg.width = bg.height = 256;
+    const ctx = bg.getContext('2d'), img = ctx.createImageData(256, 256);
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const wx = (x / 256 - 0.5) * ISLAND_R * 2.1, wz = (y / 256 - 0.5) * ISLAND_R * 2.1;
+      const h = this.world.height(wx, wz);
+      let c;
+      if (h < 0.1) c = [40, 60, 100, 160]; else if (h < 1.4) c = [200, 170, 120, 255]; else if (h < 10) c = [70 + h * 3, 120 + h * 2, 60, 255]; else c = [120 + h * 2, 110 + h * 2, 120 + h * 2, 255];
+      const o = (y * 256 + x) * 4; img.data.set(c, o);
+    }
+    ctx.putImageData(img, 0, 0);
+    this.miniBg = bg;
+  }
+
+  drawMinimap() {
+    const ctx = this.miniCtx, S = this.mini.width, p = this.player.pos;
+    const range = 70, k = S / (range * 2);
+    ctx.clearRect(0, 0, S, S);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = 'rgba(20,24,50,0.85)'; ctx.fillRect(0, 0, S, S);
+    ctx.translate(S / 2, S / 2);
+    ctx.rotate(this.camYaw);
+    const W = ISLAND_R * 2.1;
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(this.miniBg, (-W / 2 - p.x) * k, (-W / 2 - p.z) * k, W * k, W * k);
+    ctx.globalAlpha = 1;
+    const dot = (x, z, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc((x - p.x) * k, (z - p.z) * k, r, 0, Math.PI * 2); ctx.fill(); };
+    dot(0, 0, 5, this.tier === 3 ? '#c080ff' : '#6a5a8a');
+    for (const b of this.world.beacons) { dot(b.x, b.z, 6, b.lit ? '#ffa040' : '#2a2a3a'); ctx.strokeStyle = '#ffd090'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc((b.x - p.x) * k, (b.z - p.z) * k, 6, 0, Math.PI * 2); ctx.stroke(); }
+    for (const e of this.enemies) if (!e.dead) dot(e.pos.x, e.pos.z, e.cfg.boss ? 6 : 2.5, e.cfg.boss ? '#ff4020' : '#ff4a6a');
+    ctx.restore();
+    // player arrow (always up, since the map rotates with the camera)
+    ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(this.camYaw - this.player.yaw + Math.PI);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(0, 2); ctx.lineTo(-5, 5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  updateHUD(force = false) {
+    const p = this.player;
+    $('hp-fill').style.width = (p.hp / p.maxHp) * 100 + '%';
+    $('hp-text').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+    $('ember-fill').style.width = (p.ember / p.maxEmber) * 100 + '%';
+    const ready = p.ember >= p.maxEmber;
+    $('btn-nova').classList.toggle('ready', ready);
+    $('btn-nova').style.setProperty('--charge', String(p.ember / p.maxEmber));
+    $('btn-dash').style.setProperty('--cd', String(p.dashCd / 0.75));
+    $('score').textContent = Math.round(this.score).toLocaleString();
+    const c = $('combo');
+    if (this.combo >= 3) { c.classList.add('show'); c.querySelector('b').textContent = this.combo; } else c.classList.remove('show');
+    if (this.frame % 10 === 0 || force) {
+      const pips = $('pips').children;
+      this.world.beacons.forEach((b, i) => pips[i].classList.toggle('lit', b.lit));
+      if (this.state === 'playing' || force) $('obj-text').textContent = this.objective().text;
+    }
+    const boss = this.boss && !this.boss.dead && this.boss.state !== 'spawn' ? this.boss : null;
+    $('bossbar').classList.toggle('show', !!boss);
+    if (boss) $('boss-fill').style.width = (boss.hp / boss.maxHp) * 100 + '%';
+  }
+
+  updateWaypoint() {
+    const el = $('waypoint');
+    if (this.state !== 'playing') { el.style.opacity = 0; return; }
+    const o = this.objective();
+    const v = o.pos.clone().project(this.camera);
+    const w = window.innerWidth, h = window.innerHeight;
+    let x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+    const behind = v.z > 1;
+    if (behind) { x = w - x; y = h - 40; }
+    const m = 46;
+    const off = behind || x < m || x > w - m || y < m || y > h - m;
+    x = clamp(x, m, w - m); y = clamp(y, m + 40, h - m);
+    const d = Math.round(Math.hypot(o.pos.x - this.player.pos.x, o.pos.z - this.player.pos.z));
+    el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    el.style.opacity = d < 8 ? 0 : 1;
+    el.classList.toggle('edge', off);
+    el.querySelector('span').textContent = `${o.label ? o.label + ' · ' : ''}${d}m`;
+  }
+
+  // ---------- main loop
+  tick() {
+    let dt = Math.min(this.clock.getDelta(), 1 / 20);
+    this.frame++;
+    this.fpsAcc += dt; this.fpsN++;
+    if (this.fpsAcc > 1) { $('fps').textContent = Math.round(this.fpsN / this.fpsAcc) + ' fps'; this.fpsAcc = 0; this.fpsN = 0; }
+    this.input.poll();
+    if (this.input.consume('pause')) { if (this.state === 'playing') this.pause(); else if (this.state === 'paused') this.resume(); }
+
+    if (this.state === 'playing') {
+      let sdt = dt;
+      if (this.hitstop > 0) { this.hitstop -= dt; sdt = dt * 0.06; }
+      this.runTime += dt;
+      this.player.update(sdt, this.input, this.camYaw, this);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        if (this.enemies[i].update(sdt)) { this.enemies[i].dispose(); this.enemies.splice(i, 1); }
+      }
+      this.separateEnemies();
+      this.updateProjectiles(sdt);
+      this.updatePickups(sdt);
+      this.updateProgression(sdt);
+      this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
+      // music intensity follows nearby threats
+      let threat = 0;
+      for (const e of this.enemies) if (!e.dead && e.pos.distanceTo(this.player.pos) < 25) threat += e.cfg.boss ? 1 : 0.25;
+      this.audio.combat = damp(this.audio.combat, clamp(threat, 0, 1), 1, dt);
+      if (this.gameOverT > 0) { this.gameOverT -= dt; if (this.gameOverT <= 0) this.endRun(false); }
+      if (this.victoryT > 0) { this.victoryT -= dt; if (this.victoryT <= 0) this.endRun(true); }
+    } else if (this.state === 'title') {
+      // slow cinematic orbit on the title screen
+      this.camYaw += dt * 0.08;
+      this.player.animate(dt, 0, this);
+    }
+    if (this.state !== 'paused') {
+      this.world.update(dt, this.player.pos);
+      this.fx.update(dt);
+      this.shockwaves.update(dt);
+    }
+    this.updateCamera(this.state === 'paused' ? 0 : dt);
+    this.dmg.update(dt);
+    this.updateHUD();
+    this.updateWaypoint();
+    if (this.frame % 2 === 0) this.drawMinimap();
+    this.input.endFrame();
+    this.composer.render();
+  }
+
+  endRun(won) {
+    this.state = won ? 'victory' : 'gameover';
+    const score = Math.round(this.score + (won ? Math.max(0, 600 - this.runTime) * 50 : 0));
+    const best = store.get('best', 0);
+    const isBest = score > best;
+    if (isBest) store.set('best', score);
+    $('best').textContent = Math.max(best, score).toLocaleString();
+    const t = Math.floor(this.runTime), time = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    const html = `<div><span>Score</span><b>${score.toLocaleString()}${isBest ? ' ★' : ''}</b></div>
+      <div><span>Time</span><b>${time}</b></div><div><span>Hollow slain</span><b>${this.kills}</b></div>
+      <div><span>Best combo</span><b>${this.maxCombo}</b></div><div><span>Beacons</span><b>${this.tier} / 3</b></div>`;
+    $(won ? 'victory-stats' : 'gameover-stats').innerHTML = html;
+    this.show(won ? 'victory' : 'gameover');
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  try { new Game(); } catch (err) {
+    console.error(err);
+    document.body.insertAdjacentHTML('beforeend', `<div class="fatal">Couldn't start the game: ${err.message}</div>`);
+  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.frameElement) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+});

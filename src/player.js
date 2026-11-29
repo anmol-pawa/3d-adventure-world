@@ -1,0 +1,316 @@
+import * as THREE from 'three';
+import { damp, angleDamp, clamp } from './noise.js';
+
+const SWINGS = [
+  // arm euler from -> to, duration, damage, range, arc(rad), lunge, knockback
+  { from: [-0.4, 1.3, -1.2], to: [-0.6, -1.4, -1.3], dur: 0.30, dmg: 18, range: 3.0, arc: 2.2, lunge: 5, kb: 5, sfx: 'swing' },
+  { from: [-0.6, -1.4, -1.6], to: [-0.4, 1.4, -1.1], dur: 0.30, dmg: 20, range: 3.0, arc: 2.2, lunge: 5, kb: 5, sfx: 'swing' },
+  { from: [-2.6, 0.1, -0.2], to: [0.9, 0.1, -0.2], dur: 0.42, dmg: 38, range: 3.4, arc: 1.6, lunge: 9, kb: 13, sfx: 'swing3', slam: true },
+];
+
+export class Player {
+  constructor(scene) {
+    this.scene = scene;
+    this.pos = new THREE.Vector3(0, 5, 6);
+    this.vel = new THREE.Vector3();
+    this.yaw = Math.PI; // face toward -z initially
+    this.radius = 0.45;
+    this.maxHp = 100; this.hp = 100;
+    this.ember = 0; this.maxEmber = 100;
+    this.onGround = false;
+    this.attack = null; this.comboIdx = 0; this.comboWindow = 0; this.queued = false;
+    this.dashT = 0; this.dashCd = 0; this.dashDir = new THREE.Vector3();
+    this.invuln = 0; this.hurtT = 0; this.novaT = 0;
+    this.runPhase = 0; this.dead = false; this.lastHurt = 99;
+    this.damageMul = 1; this.speedMul = 1;
+    this.buildModel();
+    this.buildTrail();
+  }
+
+  buildModel() {
+    const root = new THREE.Group();
+    const body = new THREE.Group(); root.add(body);
+    const cloak = new THREE.MeshStandardMaterial({ color: 0x24406e, flatShading: true, roughness: 0.7 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1a2440, flatShading: true, roughness: 0.8 });
+    const trim = new THREE.MeshStandardMaterial({ color: 0xe0b050, flatShading: true, roughness: 0.3, metalness: 0.8 });
+    const glow = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xffa040, emissiveIntensity: 4 });
+    this.eyeMat = glow;
+
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.45, 3, 8), cloak);
+    torso.position.y = 1.05; body.add(torso);
+    const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.7, 8, 1, true), cloak);
+    skirt.position.y = 0.72; body.add(skirt);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.05, 5, 12), trim);
+    belt.rotation.x = Math.PI / 2; belt.position.y = 0.9; body.add(belt);
+    // hooded head with glowing eyes
+    const head = new THREE.Group(); head.position.y = 1.62; body.add(head);
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), cloak); hood.scale.set(1, 1.1, 1.05); head.add(hood);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.4, 6), cloak); tip.position.set(0, 0.22, -0.16); tip.rotation.x = -0.9; head.add(tip);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshStandardMaterial({ color: 0x05060c, roughness: 1 }));
+    face.position.set(0, -0.02, 0.1); head.add(face);
+    for (const sx of [-0.08, 0.08]) {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), glow); e.position.set(sx, 0, 0.3); head.add(e);
+    }
+    this.head = head;
+    // shoulders
+    for (const sx of [-1, 1]) {
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), trim);
+      pad.position.set(sx * 0.33, 1.36, 0); body.add(pad);
+    }
+    // legs
+    this.legs = [-1, 1].map((sx) => {
+      const pivot = new THREE.Group(); pivot.position.set(sx * 0.15, 0.7, 0);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.62, 0.2), dark); leg.position.y = -0.33; pivot.add(leg);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.32), trim); boot.position.set(0, -0.62, 0.05); pivot.add(boot);
+      body.add(pivot); return pivot;
+    });
+    // arms
+    const makeArm = (sx) => {
+      const pivot = new THREE.Group(); pivot.position.set(sx * 0.4, 1.3, 0);
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.42, 2, 6), cloak); arm.position.y = -0.28; pivot.add(arm);
+      const hand = new THREE.Group(); hand.position.y = -0.55; pivot.add(hand);
+      body.add(pivot); return { pivot, hand };
+    };
+    this.armR = makeArm(-1); this.armL = makeArm(1);
+    // sword in right hand: points along hand's -Y when hanging; we orient blade forward
+    const sword = new THREE.Group();
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.28, 6), dark); sword.add(grip);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.08), trim); guard.position.y = 0.15; sword.add(guard);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xffd0a0, emissive: 0xff7a20, emissiveIntensity: 1.6, roughness: 0.2, metalness: 0.6, flatShading: true });
+    this.bladeMat = bladeMat;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.15, 0.03), bladeMat); blade.position.y = 0.75; sword.add(blade);
+    const tipM = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 4), bladeMat); tipM.position.y = 1.42; tipM.rotation.y = Math.PI / 4; sword.add(tipM);
+    sword.rotation.x = Math.PI / 2; // blade forward from fist
+    this.armR.hand.add(sword);
+    this.swordBase = new THREE.Object3D(); this.swordBase.position.y = 0.3; sword.add(this.swordBase);
+    this.swordTip = new THREE.Object3D(); this.swordTip.position.y = 1.45; sword.add(this.swordTip);
+    // cape
+    const capeGeo = new THREE.PlaneGeometry(0.62, 1.05, 2, 5); capeGeo.translate(0, -0.52, 0);
+    const cape = new THREE.Mesh(capeGeo, new THREE.MeshStandardMaterial({ color: 0xc8402a, side: THREE.DoubleSide, flatShading: true, roughness: 0.8 }));
+    cape.position.set(0, 1.42, -0.27); body.add(cape);
+    this.cape = cape; this.capeBase = capeGeo.attributes.position.array.slice();
+
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+    // ember aura light carried by the hero so the hero pops at dusk
+    this.light = new THREE.PointLight(0xff9a50, 6, 9, 1.5); this.light.position.y = 1.6; root.add(this.light);
+    this.root = root; this.body = body;
+    this.scene.add(root);
+  }
+
+  buildTrail() {
+    this.trailN = 14;
+    this.trailPts = [];
+    const geo = new THREE.BufferGeometry();
+    this.trailPos = new Float32Array(this.trailN * 2 * 3);
+    this.trailAlpha = new Float32Array(this.trailN * 2);
+    const idx = [];
+    for (let i = 0; i < this.trailN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    geo.setIndex(idx);
+    geo.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('alpha', new THREE.BufferAttribute(this.trailAlpha, 1).setUsage(THREE.DynamicDrawUsage));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color(0xffa040) } },
+      vertexShader: `attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform vec3 uColor; varying float vA; void main(){ gl_FragColor = vec4(uColor * 2.0, vA * 0.85); }`,
+    });
+    this.trailMat = mat;
+    this.trail = new THREE.Mesh(geo, mat);
+    this.trail.frustumCulled = false;
+    this.scene.add(this.trail);
+  }
+
+  updateTrail(active) {
+    const b = new THREE.Vector3(), t = new THREE.Vector3();
+    this.swordBase.getWorldPosition(b); this.swordTip.getWorldPosition(t);
+    this.trailPts.unshift({ b, t, a: active ? 1 : 0 });
+    if (this.trailPts.length > this.trailN) this.trailPts.pop();
+    for (let i = 0; i < this.trailN; i++) {
+      const p = this.trailPts[Math.min(i, this.trailPts.length - 1)];
+      this.trailPos.set([p.b.x, p.b.y, p.b.z], i * 6);
+      this.trailPos.set([p.t.x, p.t.y, p.t.z], i * 6 + 3);
+      const a = p.a * (1 - i / this.trailN);
+      this.trailAlpha[i * 2] = a * 0.2; this.trailAlpha[i * 2 + 1] = a;
+    }
+    this.trail.geometry.attributes.position.needsUpdate = true;
+    this.trail.geometry.attributes.alpha.needsUpdate = true;
+  }
+
+  forward(out = new THREE.Vector3()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+
+  reset() {
+    this.pos.set(0, 6, 7); this.vel.set(0, 0, 0); this.yaw = Math.PI;
+    this.hp = this.maxHp; this.ember = 0; this.attack = null; this.dashT = 0; this.dashCd = 0;
+    this.invuln = 0; this.dead = false; this.novaT = 0; this.comboIdx = 0;
+    this.root.visible = true;
+  }
+
+  update(dt, input, camYaw, game) {
+    const world = game.world;
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.hurtT = Math.max(0, this.hurtT - dt);
+    this.dashCd = Math.max(0, this.dashCd - dt);
+    this.comboWindow = Math.max(0, this.comboWindow - dt);
+    this.lastHurt += dt;
+    if (this.dead) { this.updateTrail(false); return; }
+
+    // Desired move direction relative to camera
+    const mx = input.move.x, my = input.move.y;
+    const mag = Math.min(1, Math.hypot(mx, my));
+    const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
+    // camera sits at +(sin,cos)*dist from the player, so screen-forward = (-sin, -cos), screen-right = (cos, -sin)
+    const wish = new THREE.Vector3(cos * mx - sin * my, 0, -sin * mx - cos * my);
+    if (mag > 0.05) wish.normalize();
+
+    // --- actions
+    if (input.consume('dash') && this.dashCd <= 0 && !this.novaT) {
+      this.dashT = 0.2; this.dashCd = 0.75; this.invuln = Math.max(this.invuln, 0.3);
+      this.dashDir.copy(mag > 0.1 ? wish : this.forward());
+      this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
+      this.attack = null;
+      game.audio.play('dash');
+    }
+    if (input.consume('jump') && this.onGround && !this.attack) {
+      this.vel.y = 9.5; this.onGround = false; game.audio.play('jump');
+      game.fx.emit(this.pos.x, this.pos.y + 0.1, this.pos.z, { count: 8, color: 0xd8c0a0, speed: 3, up: 0.5, size: 0.35, life: 0.4, gravity: 2 });
+    }
+    if (input.consume('nova') && this.ember >= this.maxEmber && !this.novaT) {
+      this.ember = 0; this.novaT = 0.6; this.attack = null; this.invuln = 0.8;
+      game.nova(this);
+    }
+    if (input.consume('attack') && !this.novaT) {
+      if (!this.attack && this.dashT <= 0) this.startSwing(this.comboWindow > 0 ? (this.comboIdx + 1) % 3 : 0, game);
+      else if (this.attack) this.queued = true;
+    }
+
+    // --- movement
+    let speed = 7.6 * this.speedMul;
+    const ground = world.height(this.pos.x, this.pos.z);
+    const inWater = ground < 0.15;
+    if (inWater) speed *= 0.6;
+    if (this.attack) speed *= 0.25;
+    if (this.novaT) speed = 0;
+
+    const prevX = this.pos.x, prevZ = this.pos.z;
+    if (this.dashT > 0) {
+      this.dashT -= dt;
+      this.vel.x = this.dashDir.x * 25; this.vel.z = this.dashDir.z * 25;
+      if (Math.random() < 0.9) game.fx.emit(this.pos.x, this.pos.y + 1, this.pos.z, { count: 3, color: 0xff9a40, speed: 1, up: 0.3, size: 0.6, life: 0.35, gravity: 0 });
+    } else {
+      const tx = wish.x * speed * mag, tz = wish.z * speed * mag;
+      const accel = this.onGround ? 14 : 5;
+      this.vel.x = damp(this.vel.x, tx, accel, dt);
+      this.vel.z = damp(this.vel.z, tz, accel, dt);
+      if (mag > 0.1 && !this.attack) this.yaw = angleDamp(this.yaw, Math.atan2(wish.x, wish.z), 14, dt);
+    }
+
+    // attack lunge + swing processing
+    if (this.attack) this.updateSwing(dt, game);
+    if (this.novaT) this.novaT = Math.max(0, this.novaT - dt);
+
+    this.pos.x += this.vel.x * dt;
+    this.pos.z += this.vel.z * dt;
+    // don't walk into deep water
+    if (world.height(this.pos.x, this.pos.z) < -0.9) {
+      if (world.height(this.pos.x, prevZ) >= -0.9) this.pos.z = prevZ;
+      else if (world.height(prevX, this.pos.z) >= -0.9) this.pos.x = prevX;
+      else { this.pos.x = prevX; this.pos.z = prevZ; }
+    }
+    world.collide(this.pos, this.radius);
+
+    // vertical
+    this.vel.y -= 26 * dt;
+    this.pos.y += this.vel.y * dt;
+    const g2 = Math.max(world.height(this.pos.x, this.pos.z), -0.6);
+    if (this.pos.y <= g2) {
+      if (!this.onGround && this.vel.y < -8) { game.audio.play('land'); game.fx.emit(this.pos.x, g2 + 0.1, this.pos.z, { count: 10, color: 0xd8c0a0, speed: 4, up: 0.5, size: 0.35, life: 0.4, gravity: 2 }); }
+      this.pos.y = g2; this.vel.y = 0; this.onGround = true;
+    } else if (this.pos.y > g2 + 0.15) this.onGround = false;
+
+    // regen out of combat
+    if (this.lastHurt > 5 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * 4);
+
+    this.animate(dt, mag, game);
+  }
+
+  startSwing(i, game) {
+    const s = SWINGS[i];
+    this.comboIdx = i;
+    this.attack = { i, t: 0, s, hit: false };
+    this.queued = false;
+    // aim assist: snap toward nearest enemy in a generous cone/radius
+    const target = game.nearestEnemy(this.pos, 7);
+    let lunge = s.lunge;
+    if (target) {
+      this.yaw = Math.atan2(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
+      // close the gap so swings connect: lunge harder toward targets just out of reach
+      const gap = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z) - target.radius - 1.6;
+      if (gap > 0) lunge = clamp(gap / 0.16, s.lunge, 24);
+    }
+    const f = this.forward();
+    this.vel.x = f.x * lunge; this.vel.z = f.z * lunge;
+    game.audio.play(s.sfx);
+  }
+
+  updateSwing(dt, game) {
+    const a = this.attack; a.t += dt;
+    const k = a.t / a.s.dur;
+    if (!a.hit && k > 0.38) {
+      a.hit = true;
+      game.playerStrike(this, a.s);
+    }
+    if (k >= 1) {
+      this.attack = null; this.comboWindow = 0.35;
+      if (this.queued) this.startSwing((a.i + 1) % 3, game);
+    }
+  }
+
+  animate(dt, mag, game) {
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
+    const moving = Math.hypot(this.vel.x, this.vel.z);
+    this.runPhase += dt * (4 + moving * 1.6);
+    const runAmt = clamp(moving / 7, 0, 1) * (this.onGround ? 1 : 0.3);
+    const sw = Math.sin(this.runPhase) * runAmt;
+    this.legs[0].rotation.x = sw * 0.9; this.legs[1].rotation.x = -sw * 0.9;
+    if (!this.onGround) { this.legs[0].rotation.x = -0.5; this.legs[1].rotation.x = 0.3; }
+    this.body.position.y = Math.abs(Math.cos(this.runPhase)) * 0.08 * runAmt + Math.sin(performance.now() * 0.002) * 0.015;
+    this.body.rotation.x = damp(this.body.rotation.x, runAmt * 0.18 + (this.dashT > 0 ? 0.5 : 0), 10, dt);
+    this.armL.pivot.rotation.x = -sw * 0.7;
+    this.armL.pivot.rotation.z = 0.15;
+
+    // right arm: idle hold vs swing keyframes
+    const r = this.armR.pivot.rotation;
+    if (this.attack) {
+      const { from, to } = this.attack.s;
+      let k = clamp(this.attack.t / this.attack.s.dur, 0, 1);
+      // anticipation -> fast strike -> follow through
+      const e = k < 0.25 ? -0.08 * Math.sin((k / 0.25) * Math.PI) : 1 - Math.pow(1 - (k - 0.25) / 0.75, 4);
+      r.set(from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e, from[2] + (to[2] - from[2]) * e);
+      this.body.rotation.y = (this.attack.i === 0 ? -1 : this.attack.i === 1 ? 1 : 0) * (e - 0.5) * 0.8;
+    } else if (this.novaT) {
+      r.set(-3.0, 0, -0.3); this.armL.pivot.rotation.set(-3.0, 0, 0.3);
+    } else {
+      r.x = damp(r.x, -0.5 + sw * 0.5, 12, dt); r.y = damp(r.y, 0.2, 12, dt); r.z = damp(r.z, -0.25, 12, dt);
+      this.body.rotation.y = damp(this.body.rotation.y, 0, 10, dt);
+    }
+    // cape physics-ish wave
+    const cp = this.cape.geometry.attributes.position, base = this.capeBase;
+    const tt = performance.now() * 0.006;
+    for (let i = 0; i < cp.count; i++) {
+      const y = base[i * 3 + 1];
+      const d = -y; // 0 at shoulders, ~1 at bottom
+      cp.array[i * 3 + 2] = base[i * 3 + 2] - d * d * (0.25 + runAmt * 0.9) + Math.sin(tt + d * 4 + base[i * 3] * 3) * 0.05 * d;
+      cp.array[i * 3 + 1] = y + d * d * runAmt * 0.25;
+    }
+    cp.needsUpdate = true;
+
+    // hurt flash & invuln flicker
+    const flick = this.invuln > 0 && this.hurtT > 0 ? (Math.floor(performance.now() / 60) % 2 === 0) : true;
+    this.body.visible = flick;
+    this.eyeMat.emissiveIntensity = 3 + (this.ember >= this.maxEmber ? Math.sin(performance.now() * 0.01) * 2 + 2 : 0);
+    this.bladeMat.emissiveIntensity = this.attack ? 4 : 1.6;
+    this.light.intensity = 5 + (this.ember / this.maxEmber) * 6;
+    this.updateTrail(!!this.attack && this.attack.t / this.attack.s.dur > 0.2 && this.attack.t / this.attack.s.dur < 0.85);
+  }
+}

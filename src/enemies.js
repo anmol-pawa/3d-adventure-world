@@ -1,0 +1,366 @@
+import * as THREE from 'three';
+import { damp, angleDamp, clamp } from './noise.js';
+
+const TYPES = {
+  husk:   { hp: 45,  speed: 3.6, radius: 0.55, scale: 1.0, dmg: 10, range: 1.7, windup: 0.55, cooldown: 1.2, score: 100, ember: 6, color: 0x8a3aff },
+  brute:  { hp: 160, speed: 2.4, radius: 1.0,  scale: 1.75, dmg: 22, range: 2.9, windup: 0.95, cooldown: 2.0, score: 300, ember: 14, color: 0xff3a6a },
+  wisp:   { hp: 32,  speed: 4.2, radius: 0.5,  scale: 0.9, dmg: 12, range: 13,  windup: 0.7, cooldown: 2.2, score: 150, ember: 8, color: 0x3ad0ff, ranged: true },
+  warden: { hp: 2200, speed: 3.0, radius: 2.2, scale: 3.2, dmg: 28, range: 4.5, windup: 1.0, cooldown: 1.4, score: 5000, ember: 0, color: 0xff5a2a, boss: true },
+};
+
+// Shared materials/geometries (one compile, many enemies)
+const shared = {};
+function mats(color) {
+  const key = 'm' + color;
+  if (!shared[key]) {
+    shared[key] = {
+      body: new THREE.MeshStandardMaterial({ color: 0x1a1224, roughness: 0.25, metalness: 0.7, flatShading: true }),
+      glow: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: 3, flatShading: true }),
+    };
+  }
+  return shared[key];
+}
+
+function buildModel(type, cfg) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  // per-instance body material so we can flash it on hit
+  const m = mats(cfg.color);
+  const bodyMat = m.body.clone();
+  const glowMat = m.glow.clone();
+  const parts = { root, body, bodyMat, glowMat, arms: [] };
+  const add = (geo, mat, x, y, z, parent = body) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+
+  if (type === 'husk' || type === 'brute') {
+    const torso = add(new THREE.DodecahedronGeometry(0.45, 0), bodyMat, 0, 1.0, 0); torso.scale.set(1, 1.25, 0.85);
+    const head = add(new THREE.OctahedronGeometry(0.28, 0), bodyMat, 0, 1.65, 0.05); head.scale.set(1, 1.2, 1);
+    parts.head = head;
+    for (const sx of [-0.1, 0.1]) add(new THREE.SphereGeometry(0.05, 5, 4), glowMat, sx, 1.68, 0.25);
+    // glowing core crack
+    add(new THREE.OctahedronGeometry(0.16, 0), glowMat, 0, 1.05, 0.33);
+    // shard spikes on back
+    for (let i = 0; i < 3; i++) { const s = add(new THREE.ConeGeometry(0.1, 0.5, 4), glowMat, (i - 1) * 0.18, 1.35, -0.3); s.rotation.x = -0.8; }
+    for (const sx of [-1, 1]) {
+      const pivot = new THREE.Group(); pivot.position.set(sx * 0.5, 1.3, 0); body.add(pivot);
+      const arm = add(new THREE.ConeGeometry(0.13, 0.9, 5), bodyMat, 0, -0.45, 0, pivot); arm.rotation.x = Math.PI;
+      const claw = add(new THREE.ConeGeometry(0.08, 0.35, 4), glowMat, 0, -0.95, 0.05, pivot); claw.rotation.x = Math.PI;
+      parts.arms.push(pivot);
+    }
+    for (const sx of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.09, 0.14, 0.7, 5), bodyMat, sx * 0.2, 0.35, 0); parts.arms.length; l.userData.leg = sx; }
+  } else if (type === 'wisp') {
+    const core = add(new THREE.IcosahedronGeometry(0.42, 0), bodyMat, 0, 0, 0);
+    parts.core = core;
+    add(new THREE.OctahedronGeometry(0.22, 0), glowMat, 0, 0, 0.3);
+    parts.ring = new THREE.Group(); body.add(parts.ring);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const sh = add(new THREE.TetrahedronGeometry(0.16, 0), glowMat, Math.cos(a) * 0.75, 0, Math.sin(a) * 0.75, parts.ring);
+      sh.rotation.set(a, a * 2, 0);
+    }
+    body.position.y = 2.2;
+  } else if (type === 'warden') {
+    const torso = add(new THREE.DodecahedronGeometry(0.6, 0), bodyMat, 0, 1.35, 0); torso.scale.set(1.2, 1.1, 0.9);
+    const pelvis = add(new THREE.DodecahedronGeometry(0.38, 0), bodyMat, 0, 0.75, 0);
+    const head = add(new THREE.OctahedronGeometry(0.3, 0), bodyMat, 0, 2.15, 0.1); head.scale.set(1.1, 1, 1);
+    parts.head = head;
+    for (const sx of [-1, 1]) {
+      const horn = add(new THREE.ConeGeometry(0.08, 0.6, 4), glowMat, sx * 0.25, 2.45, 0); horn.rotation.z = -sx * 0.6;
+      add(new THREE.SphereGeometry(0.06, 5, 4), glowMat, sx * 0.12, 2.18, 0.35);
+    }
+    parts.core = add(new THREE.OctahedronGeometry(0.25, 0), glowMat, 0, 1.4, 0.5);
+    // floating shoulder crystals
+    parts.orbit = new THREE.Group(); parts.orbit.position.y = 1.6; body.add(parts.orbit);
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; const c = add(new THREE.OctahedronGeometry(0.22, 0), glowMat, Math.cos(a) * 1.3, 0, Math.sin(a) * 1.3, parts.orbit); c.scale.y = 2; }
+    for (const sx of [-1, 1]) {
+      const pivot = new THREE.Group(); pivot.position.set(sx * 0.85, 1.7, 0); body.add(pivot);
+      const up = add(new THREE.DodecahedronGeometry(0.28, 0), bodyMat, 0, -0.35, 0, pivot); up.scale.y = 1.6;
+      const fist = add(new THREE.DodecahedronGeometry(0.33, 0), bodyMat, 0, -0.95, 0.05, pivot);
+      add(new THREE.OctahedronGeometry(0.12, 0), glowMat, 0, -0.95, 0.32, pivot);
+      parts.arms.push(pivot);
+    }
+    for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.16, 0.24, 0.8, 5), bodyMat, sx * 0.3, 0.38, 0);
+  }
+  root.scale.setScalar(cfg.scale);
+  // telegraph ring on the ground (shows attack area during windup)
+  const tele = new THREE.Mesh(new THREE.RingGeometry(0.0, 1, 32), new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  tele.rotation.x = -Math.PI / 2; tele.position.y = 0.08;
+  parts.tele = tele;
+  return parts;
+}
+
+export class Enemy {
+  constructor(game, type, x, z, opts = {}) {
+    this.game = game; this.type = type;
+    const cfg = { ...TYPES[type] };
+    const tier = opts.tier ?? 0;
+    cfg.hp = Math.round(cfg.hp * (1 + tier * 0.35));
+    cfg.dmg = Math.round(cfg.dmg * (1 + tier * 0.2));
+    this.cfg = cfg;
+    this.hp = cfg.hp; this.maxHp = cfg.hp;
+    this.pos = new THREE.Vector3(x, game.world.height(x, z), z);
+    this.vel = new THREE.Vector3();
+    this.yaw = Math.random() * Math.PI * 2;
+    this.radius = cfg.radius;
+    this.state = 'spawn'; this.t = 0; this.cd = 0.6 + Math.random();
+    this.flash = 0; this.stagger = 0; this.dead = false; this.removeT = 0;
+    this.trial = !!opts.trial;
+    this.phase = 1; this.attackKind = null; this.strafe = Math.random() < 0.5 ? 1 : -1;
+    this.m = buildModel(type, cfg);
+    game.scene.add(this.m.root);
+    game.scene.add(this.m.tele);
+    this.m.root.position.copy(this.pos);
+    this.m.root.position.y -= 2.5 * cfg.scale; // emerge from the ground
+    game.fx.emit(x, this.pos.y + 0.3, z, { count: cfg.boss ? 80 : 18, color: cfg.color, speed: cfg.boss ? 9 : 4, up: 3, size: 0.5, life: 0.9, gravity: 3 });
+    this.spawnDur = cfg.boss ? 2.4 : 0.8;
+  }
+
+  get alive() { return !this.dead; }
+
+  takeHit(dmg, dir, kb) {
+    if (this.dead || this.state === 'spawn') return false;
+    this.hp -= dmg;
+    this.flash = 0.12;
+    const resist = this.cfg.boss ? 0.15 : this.type === 'brute' ? 0.45 : 1;
+    this.vel.x += dir.x * kb * resist; this.vel.z += dir.z * kb * resist;
+    if (!this.cfg.boss && (this.state === 'windup' ? this.type !== 'brute' : true)) {
+      // light enemies get interrupted; brutes only stagger from big hits
+      if (this.type !== 'brute' || kb > 10) { this.state = 'stagger'; this.t = 0; this.stagger = this.type === 'brute' ? 0.35 : 0.45; this.hideTele(); }
+    }
+    if (this.hp <= 0) { this.die(); return true; }
+    return false;
+  }
+
+  hideTele() { this.m.tele.material.opacity = 0; }
+
+  die() {
+    this.dead = true; this.state = 'dead'; this.t = 0;
+    this.hideTele();
+    const p = this.pos, s = this.cfg.scale;
+    this.game.fx.emit(p.x, p.y + 1 * s, p.z, { count: this.cfg.boss ? 300 : 40, color: this.cfg.color, speed: this.cfg.boss ? 16 : 8, up: 4, size: this.cfg.boss ? 0.9 : 0.5, life: this.cfg.boss ? 2 : 1.0, gravity: 8, jitter: s });
+    this.game.fx.emit(p.x, p.y + 1 * s, p.z, { count: 20, color: 0x2a1a3a, speed: 6, up: 5, size: 0.7, life: 0.8, gravity: 14, jitter: s });
+    this.game.onEnemyKilled(this);
+  }
+
+  dispose() {
+    this.game.scene.remove(this.m.root); this.game.scene.remove(this.m.tele);
+    this.m.bodyMat.dispose(); this.m.glowMat.dispose(); this.m.tele.material.dispose();
+  }
+
+  update(dt) {
+    const g = this.game, player = g.player, cfg = this.cfg, m = this.m;
+    this.t += dt; this.flash = Math.max(0, this.flash - dt);
+    this.cd = Math.max(0, this.cd - dt);
+
+    if (this.state === 'dead') {
+      this.removeT += dt;
+      m.root.scale.setScalar(cfg.scale * Math.max(0.001, 1 - this.removeT * 4));
+      m.root.rotation.z += dt * 6;
+      return this.removeT > 0.25;
+    }
+
+    const toP = new THREE.Vector3(player.pos.x - this.pos.x, 0, player.pos.z - this.pos.z);
+    const dist = toP.length(); if (dist > 1e-4) toP.divideScalar(dist);
+    const targetYaw = Math.atan2(toP.x, toP.z);
+    let speed = 0;
+
+    switch (this.state) {
+      case 'spawn': {
+        const k = clamp(this.t / this.spawnDur, 0, 1);
+        m.root.position.copy(this.pos); m.root.position.y -= (1 - k) * (1 - k) * 2.5 * cfg.scale;
+        if (Math.random() < 0.5) g.fx.emit(this.pos.x, this.pos.y + 0.2, this.pos.z, { count: 2, color: cfg.color, speed: 2, up: 2, size: 0.4, life: 0.6, gravity: 1, jitter: cfg.radius * 2 });
+        if (k >= 1) { this.state = 'chase'; this.t = 0; if (cfg.boss) { g.audio.play('roar'); g.shake(1.2); } }
+        this.yaw = angleDamp(this.yaw, targetYaw, 4, dt);
+        m.root.rotation.y = this.yaw;
+        return false;
+      }
+      case 'stagger':
+        if (this.t > this.stagger) { this.state = 'chase'; this.t = 0; }
+        break;
+      case 'chase': {
+        if (player.dead) { speed = 0; break; }
+        this.yaw = angleDamp(this.yaw, targetYaw, cfg.boss ? 3 : 7, dt);
+        if (cfg.ranged) {
+          // keep preferred distance, strafe, shoot
+          const pref = 9;
+          const f = dist > pref + 2 ? 1 : dist < pref - 3 ? -1 : 0;
+          const side = new THREE.Vector3(-toP.z, 0, toP.x).multiplyScalar(this.strafe * 0.7);
+          const d = toP.clone().multiplyScalar(f).add(side).normalize();
+          this.vel.x = damp(this.vel.x, d.x * cfg.speed, 4, dt); this.vel.z = damp(this.vel.z, d.z * cfg.speed, 4, dt);
+          if (Math.random() < dt * 0.3) this.strafe *= -1;
+          if (this.cd <= 0 && dist < cfg.range + 4) this.beginAttack('shoot');
+        } else if (cfg.boss) {
+          speed = dist > 4 ? cfg.speed * (this.phase === 2 ? 1.3 : 1) : 0;
+          if (this.cd <= 0) {
+            const r = Math.random();
+            if (dist < 6) this.beginAttack(r < 0.6 ? 'slam' : 'sweep');
+            else if (r < 0.35) this.beginAttack('barrage');
+            else if (r < 0.6) this.beginAttack('charge');
+            else if (r < 0.8 && g.countAlive() < 6) this.beginAttack('summon');
+            else this.beginAttack('slam');
+          }
+        } else {
+          speed = dist > cfg.range * 0.8 ? cfg.speed : 0;
+          // light flanking: approach at an angle depending on index
+          if (dist < cfg.range + 0.4 && this.cd <= 0) this.beginAttack('melee');
+        }
+        break;
+      }
+      case 'windup': {
+        this.yaw = angleDamp(this.yaw, targetYaw, this.attackKind === 'charge' ? 6 : 3, dt);
+        const k = clamp(this.t / this.windupDur, 0, 1);
+        const tele = m.tele;
+        tele.material.opacity = 0.2 + k * 0.5;
+        const tr = this.attackRadius();
+        tele.scale.setScalar(tr * (0.3 + 0.7 * k));
+        tele.position.set(this.pos.x + Math.sin(this.yaw) * this.teleOffset(), this.pos.y + 0.1, this.pos.z + Math.cos(this.yaw) * this.teleOffset());
+        if (this.t >= this.windupDur) { this.executeAttack(dist, toP); }
+        break;
+      }
+      case 'charging': {
+        const f = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        this.vel.x = f.x * 22; this.vel.z = f.z * 22;
+        if (Math.random() < 0.8) g.fx.emit(this.pos.x, this.pos.y + 1, this.pos.z, { count: 3, color: cfg.color, speed: 2, up: 1, size: 0.8, life: 0.5, gravity: 0, jitter: 2 });
+        if (dist < cfg.radius + player.radius + 0.6 && !this.chargeHit) { this.chargeHit = true; g.hurtPlayer(cfg.dmg, this.pos, 16); }
+        if (this.t > 0.7) { this.state = 'recover'; this.t = 0; this.vel.multiplyScalar(0.2); }
+        break;
+      }
+      case 'recover':
+        if (this.t > (cfg.boss ? (this.phase === 2 ? 0.5 : 0.9) : 0.5)) { this.state = 'chase'; this.t = 0; }
+        break;
+    }
+
+    if (this.state === 'chase' && speed > 0 && !cfg.ranged) {
+      const f = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      this.vel.x = damp(this.vel.x, f.x * speed, 6, dt); this.vel.z = damp(this.vel.z, f.z * speed, 6, dt);
+    } else if (this.state !== 'charging' && !cfg.ranged) {
+      this.vel.x = damp(this.vel.x, 0, 6, dt); this.vel.z = damp(this.vel.z, 0, 6, dt);
+    } else if (cfg.ranged && this.state !== 'chase') {
+      this.vel.x = damp(this.vel.x, 0, 5, dt); this.vel.z = damp(this.vel.z, 0, 5, dt);
+    }
+
+    const prevX = this.pos.x, prevZ = this.pos.z;
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
+    if (g.world.height(this.pos.x, this.pos.z) < -0.9) { this.pos.x = prevX; this.pos.z = prevZ; }
+    g.world.collide(this.pos, this.radius * 0.7);
+    this.pos.y = Math.max(g.world.height(this.pos.x, this.pos.z), -0.6);
+
+    this.animate(dt);
+    return false;
+  }
+
+  attackRadius() {
+    const k = this.attackKind;
+    if (k === 'slam') return this.phase === 2 ? 9 : 7;
+    if (k === 'sweep') return 6;
+    if (k === 'melee') return this.cfg.range * (this.type === 'brute' ? 1.1 : 1);
+    if (k === 'charge') return 2.5;
+    return 1.5;
+  }
+  teleOffset() { return this.attackKind === 'melee' ? this.cfg.range * 0.5 : this.attackKind === 'sweep' ? 1.5 : 0; }
+
+  beginAttack(kind) {
+    this.attackKind = kind; this.state = 'windup'; this.t = 0;
+    const base = this.cfg.windup;
+    this.windupDur = kind === 'shoot' ? base : kind === 'charge' ? 0.8 : kind === 'summon' ? 1.0 : kind === 'barrage' ? 0.9 : base;
+    if (this.cfg.boss && this.phase === 2) this.windupDur *= 0.75;
+    if (kind !== 'shoot') this.game.audio.play('windup');
+    if (kind === 'shoot') this.m.tele.material.opacity = 0;
+  }
+
+  executeAttack(dist, toP) {
+    const g = this.game, cfg = this.cfg, p = this.pos;
+    this.hideTele();
+    this.state = 'recover'; this.t = 0; this.cd = cfg.cooldown * (0.8 + Math.random() * 0.5);
+    const f = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    switch (this.attackKind) {
+      case 'melee': {
+        const hx = p.x + f.x * this.teleOffset(), hz = p.z + f.z * this.teleOffset();
+        const d = Math.hypot(g.player.pos.x - hx, g.player.pos.z - hz);
+        this.vel.x += f.x * 6; this.vel.z += f.z * 6;
+        if (this.type === 'brute') { g.shake(0.5); g.audio.play('slam'); g.shockwaves.spawn(hx, p.y, hz, { color: cfg.color, maxR: this.attackRadius(), life: 0.35 }); g.fx.ring(hx, p.y + 0.2, hz, { color: cfg.color, count: 24, speed: 8 }); }
+        if (d < this.attackRadius() + g.player.radius) g.hurtPlayer(cfg.dmg, p, this.type === 'brute' ? 14 : 7);
+        break;
+      }
+      case 'shoot': {
+        const n = 1;
+        for (let i = 0; i < n; i++) g.spawnProjectile(p.x, p.y + 2.2, p.z, g.player.pos, 13, cfg.dmg, cfg.color);
+        g.audio.play('enemyShoot');
+        break;
+      }
+      case 'slam': case 'sweep': {
+        g.shake(this.attackKind === 'slam' ? 1.0 : 0.6); g.audio.play('slam');
+        const r = this.attackRadius();
+        const cx = p.x + f.x * this.teleOffset(), cz = p.z + f.z * this.teleOffset();
+        g.shockwaves.spawn(cx, p.y, cz, { color: cfg.color, maxR: r, life: 0.4 });
+        g.fx.ring(cx, p.y + 0.3, cz, { color: cfg.color, count: 60, speed: r * 1.6, size: 0.8 });
+        const d = Math.hypot(g.player.pos.x - cx, g.player.pos.z - cz);
+        if (d < r && g.player.pos.y - g.world.height(g.player.pos.x, g.player.pos.z) < 0.8) g.hurtPlayer(cfg.dmg, p, 15);
+        // slam also sends a travelling ring hazard (jump over it!)
+        if (this.attackKind === 'slam') g.spawnRingHazard(p.x, p.y, p.z, this.phase === 2 ? 2 : 1, cfg.dmg * 0.6, cfg.color);
+        break;
+      }
+      case 'barrage': {
+        const n = this.phase === 2 ? 11 : 7;
+        const baseA = Math.atan2(toP.x, toP.z);
+        for (let i = 0; i < n; i++) {
+          const a = baseA + (i - (n - 1) / 2) * 0.16;
+          const target = new THREE.Vector3(p.x + Math.sin(a) * 20, g.player.pos.y + 1, p.z + Math.cos(a) * 20);
+          g.spawnProjectile(p.x, p.y + 4.5, p.z, target, 14, cfg.dmg * 0.5, cfg.color, i * 0.04);
+        }
+        g.audio.play('enemyShoot');
+        break;
+      }
+      case 'charge':
+        this.state = 'charging'; this.t = 0; this.chargeHit = false; g.audio.play('roar');
+        break;
+      case 'summon': {
+        g.audio.play('roar'); g.shake(0.6);
+        const n = this.phase === 2 ? 4 : 3;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + Math.random();
+          g.spawnEnemy(i === 0 && this.phase === 2 ? 'wisp' : 'husk', p.x + Math.cos(a) * 6, p.z + Math.sin(a) * 6, { tier: 1 });
+        }
+        break;
+      }
+    }
+  }
+
+  animate(dt) {
+    const m = this.m, cfg = this.cfg, tt = this.game.world.time + this.pos.x;
+    m.root.position.copy(this.pos);
+    m.root.rotation.y = this.yaw;
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    const walk = Math.sin(tt * (5 + sp)) * clamp(sp / 3, 0, 1);
+    const wind = this.state === 'windup' ? clamp(this.t / this.windupDur, 0, 1) : 0;
+
+    if (this.type === 'wisp') {
+      m.body.position.y = 2.2 + Math.sin(tt * 2) * 0.3;
+      m.ring.rotation.y += dt * (2 + wind * 10);
+      m.core.rotation.x += dt; m.core.rotation.y += dt * 1.3;
+      m.glowMat.emissiveIntensity = 3 + wind * 6;
+    } else {
+      m.body.position.y = Math.abs(walk) * 0.06;
+      m.body.rotation.z = walk * 0.08;
+      if (m.arms.length) {
+        const [a, b] = m.arms;
+        if (this.state === 'windup') {
+          const lift = this.attackKind === 'slam' || this.type === 'brute' ? -2.8 : -1.8;
+          a.rotation.x = lift * wind; b.rotation.x = lift * wind;
+          m.body.rotation.x = -0.25 * wind;
+        } else if (this.state === 'recover' && this.t < 0.25) {
+          a.rotation.x = damp(a.rotation.x, 0.9, 25, dt); b.rotation.x = damp(b.rotation.x, 0.9, 25, dt);
+          m.body.rotation.x = damp(m.body.rotation.x, 0.35, 25, dt);
+        } else {
+          a.rotation.x = damp(a.rotation.x, walk * 0.6, 8, dt); b.rotation.x = damp(b.rotation.x, -walk * 0.6, 8, dt);
+          m.body.rotation.x = damp(m.body.rotation.x, this.state === 'stagger' ? -0.4 : 0.1, 10, dt);
+        }
+      }
+      m.glowMat.emissiveIntensity = 2.5 + wind * 6 + (cfg.boss && this.phase === 2 ? Math.sin(tt * 8) * 1.5 + 1.5 : 0);
+      if (m.orbit) m.orbit.rotation.y += dt * (this.phase === 2 ? 3 : 1.2);
+    }
+    // hit flash
+    m.bodyMat.emissive.setHex(this.flash > 0 ? 0xffffff : 0x000000);
+    m.bodyMat.emissiveIntensity = this.flash > 0 ? 1.2 : 0;
+  }
+}
+
+export { TYPES };
