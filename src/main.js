@@ -24,6 +24,7 @@ class Game {
   constructor() {
     this.canvas = $('game');
     this.quality = store.get('quality', 'high');
+    this.settings = { sens: store.get('sens', 1), invert: store.get('invert', false), lefty: store.get('lefty', false) };
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -41,7 +42,7 @@ class Game {
     this.input = new Input($('touch-layer'));
     this.audio.setMuted(store.get('muted', false));
 
-    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = []; this.waves = [];
+    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = []; this.waves = []; this.meteors = [];
     this.dprScale = 1; this.slowT = 0; this.fastT = 0;
     this.projGeo = new THREE.IcosahedronGeometry(0.32, 1);
     this.shardGeo = new THREE.OctahedronGeometry(0.16, 0);
@@ -127,6 +128,17 @@ class Game {
     tap($('opt-quality'), () => { this.quality = this.quality === 'high' ? 'battery' : 'high'; store.set('quality', this.quality); this.resize(); });
     tap($('opt-sound'), () => { const m = !store.get('muted', false); store.set('muted', m); this.audio.setMuted(m); $('opt-sound').textContent = m ? 'Off' : 'On'; });
     $('opt-sound').textContent = store.get('muted', false) ? 'Off' : 'On';
+    const sens = $('opt-sens'); sens.value = this.settings.sens;
+    sens.addEventListener('input', () => { this.settings.sens = parseFloat(sens.value); store.set('sens', this.settings.sens); });
+    const syncToggles = () => {
+      $('opt-invert').textContent = this.settings.invert ? 'On' : 'Off';
+      $('opt-lefty').textContent = this.settings.lefty ? 'Left' : 'Right';
+      document.body.classList.toggle('lefty', this.settings.lefty);
+      this.input.lefty = this.settings.lefty;
+    };
+    tap($('opt-invert'), () => { this.settings.invert = !this.settings.invert; store.set('invert', this.settings.invert); syncToggles(); });
+    tap($('opt-lefty'), () => { this.settings.lefty = !this.settings.lefty; store.set('lefty', this.settings.lefty); syncToggles(); });
+    syncToggles();
     // first touch anywhere unlocks audio on iOS
     window.addEventListener('touchend', () => this.audio.unlock(), { once: true });
     window.addEventListener('keydown', (e) => { if (this.state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { this.audio.unlock(); this.start(); } });
@@ -152,7 +164,8 @@ class Game {
     this.player.reset();
     this.player.pos.y = this.world.height(this.player.pos.x, this.player.pos.z);
     for (const w of this.waves) this.scene.remove(w.mesh);
-    this.waves = [];
+    for (const m of this.meteors) this.scene.remove(m.ring, m.rock);
+    this.waves = []; this.meteors = [];
     this.world.unlightAll();
     this.world.resetRelics(); this.relicsFound = 0;
     this.pendingBoonT = 0;
@@ -386,6 +399,54 @@ class Game {
     this.projectiles.push({ mesh, pos: mesh.position, vel: dir.multiplyScalar(speed), dmg: Math.round(dmg), life: 4, delay, color });
   }
 
+  explosion(x, y, z, r, dmg, color, source) {
+    this.audio.play('slam'); this.shake(0.6);
+    this.shockwaves.spawn(x, y, z, { color, maxR: r, life: 0.35 });
+    this.fx.emit(x, y + 0.8, z, { count: 60, color, speed: 11, up: 3, size: 0.6, life: 0.6, gravity: 6 });
+    const p = this.player;
+    if (Math.hypot(p.pos.x - x, p.pos.z - z) < r + p.radius) this.hurtPlayer(dmg, new THREE.Vector3(x, y, z), 12);
+    // the blast hurts other Hollow too
+    for (const e of this.enemies) {
+      if (e === source || e.dead || e.state === 'spawn') continue;
+      const d = Math.hypot(e.pos.x - x, e.pos.z - z);
+      if (d < r + e.radius) {
+        const killed = e.takeHit(dmg * 2, new THREE.Vector3(e.pos.x - x, 0, e.pos.z - z).normalize(), 10);
+        this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 1.4 * e.cfg.scale, e.pos.z), String(dmg * 2), 'burn');
+        if (e.cfg.boss && !killed) this.checkBossPhase(e);
+      }
+    }
+  }
+
+  spawnMeteor(x, z, delay, dmg) {
+    const y = this.world.height(x, z);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 1, 32), new THREE.MeshBasicMaterial({ color: 0xff4020, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + 0.12, z); ring.scale.setScalar(2.4);
+    const rock = new THREE.Mesh(this.projGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff6020).multiplyScalar(2) }));
+    rock.scale.setScalar(2.2); rock.visible = false;
+    this.scene.add(ring, rock);
+    this.meteors.push({ x, y, z, t: 0, delay, dmg: Math.round(dmg), ring, rock });
+  }
+
+  updateMeteors(dt) {
+    for (let i = this.meteors.length - 1; i >= 0; i--) {
+      const m = this.meteors[i]; m.t += dt;
+      const k = m.t / m.delay;
+      m.ring.material.opacity = 0.3 + 0.5 * k * (Math.sin(m.t * 20) * 0.3 + 0.7);
+      m.ring.scale.setScalar(2.4 * (0.4 + 0.6 * Math.min(1, k)));
+      if (k > 0.6) {
+        m.rock.visible = true;
+        const fall = (k - 0.6) / 0.4;
+        m.rock.position.set(m.x - 8 * (1 - fall), m.y + 30 * (1 - fall), m.z - 4 * (1 - fall));
+        this.fx.emit(m.rock.position.x, m.rock.position.y, m.rock.position.z, { count: 2, color: 0xff7030, speed: 1, up: 0, size: 1, life: 0.4, gravity: 0 });
+      }
+      if (k >= 1) {
+        this.explosion(m.x, m.y, m.z, 2.4, m.dmg, 0xff5020, null);
+        this.scene.remove(m.ring, m.rock); m.ring.geometry.dispose(); m.ring.material.dispose(); m.rock.material.dispose();
+        this.meteors.splice(i, 1);
+      }
+    }
+  }
+
   spawnRingHazard(x, y, z, count, dmg, color) {
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(this.hazardGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.8), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -422,6 +483,12 @@ class Game {
   }
 
   checkBossPhase(b) {
+    if (b.phase === 2 && b.hp < b.maxHp * 0.25) {
+      b.phase = 3;
+      this.banner('The sky burns', 'Watch for falling stars!', 2.2); this.audio.play('roar'); this.shake(1.4);
+      b.beginAttack('meteor');
+      return;
+    }
     if (b.phase === 1 && b.hp < b.maxHp * 0.5) {
       b.phase = 2; b.cfg.speed *= 1.25;
       this.banner('The Warden is enraged', '', 2); this.audio.play('roar'); this.shake(1.2);
@@ -453,7 +520,8 @@ class Game {
           t.active = true;
           const tier = this.tier, w = t.wave;
           const husks = 3 + w + tier, wisps = (w > 0 ? 1 : 0) + tier, brutes = (w === 2 ? 1 : 0) + (tier >= 1 && w >= 1 ? 1 : 0) + (tier === 2 ? 1 : 0);
-          const list = [...Array(husks).fill('husk'), ...Array(wisps).fill('wisp'), ...Array(brutes).fill('brute')];
+          const shards = tier >= 1 ? tier + (w === 1 ? 1 : 0) : (w === 2 ? 1 : 0);
+          const list = [...Array(husks).fill('husk'), ...Array(wisps).fill('wisp'), ...Array(brutes).fill('brute'), ...Array(shards).fill('shard')];
           list.forEach((type, k) => {
             const a = (k / list.length) * Math.PI * 2 + Math.random() * 0.5;
             const r = 9 + Math.random() * 4;
@@ -512,7 +580,7 @@ class Game {
           const n = 1 + Math.floor(Math.random() * (2 + this.tier));
           for (let k = 0; k < n; k++) {
             const roll = Math.random();
-            const type = roll < 0.15 + this.tier * 0.08 && this.tier > 0 ? 'brute' : roll < 0.4 ? 'wisp' : 'husk';
+            const type = roll < 0.15 + this.tier * 0.08 && this.tier > 0 ? 'brute' : roll < 0.4 ? 'wisp' : roll < 0.55 && this.tier > 0 ? 'shard' : 'husk';
             this.spawnEnemy(type, cx + (Math.random() - 0.5) * 6, cz + (Math.random() - 0.5) * 6);
           }
         }
@@ -537,8 +605,9 @@ class Game {
   updateCamera(dt) {
     const p = this.player, inp = this.input;
     const lookActive = Math.abs(inp.look.dx) + Math.abs(inp.look.dy) > 0;
-    this.camYaw -= inp.look.dx * 0.0065;
-    this.camPitch = clamp(this.camPitch + inp.look.dy * 0.004, 0.08, 1.1);
+    const sens = this.settings.sens;
+    this.camYaw -= inp.look.dx * 0.0065 * sens;
+    this.camPitch = clamp(this.camPitch + inp.look.dy * 0.004 * sens * (this.settings.invert ? -1 : 1), 0.08, 1.1);
     this.lookIdle = lookActive ? 0 : this.lookIdle + dt;
     const speed = Math.hypot(p.vel.x, p.vel.z);
     if (this.lookIdle > 1.2 && speed > 2 && !p.attack) this.camYaw = angleDamp(this.camYaw, p.yaw + Math.PI, 0.9, dt);
@@ -754,6 +823,7 @@ class Game {
       this.updateProjectiles(sdt);
       this.updatePickups(sdt);
       this.updateFlameWaves(sdt);
+      this.updateMeteors(sdt);
       this.updateTutorial(dt);
       this.updateProgression(sdt);
       this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;

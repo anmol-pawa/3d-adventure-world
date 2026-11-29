@@ -46,9 +46,11 @@ await page.waitForTimeout(500);
 const relicInfo = await page.evaluate(() => window.__game.relicsFound);
 // jump straight to the boss to exercise it
 await page.evaluate(() => { const g = window.__game; g.world.beacons.forEach((b, i) => g.world.lightBeacon(i)); g.player.pos.set(0, 5, 14); g.player.hp = 999; g.player.maxHp = 999; });
-await page.waitForTimeout(4500);
+await page.waitForFunction(() => window.__game.boss && window.__game.boss.state !== 'spawn', null, { timeout: 60000 });
+await page.evaluate(() => { const g = window.__game, b = g.boss; b.hp = b.maxHp * 0.4; g.checkBossPhase(b); b.hp = b.maxHp * 0.2; g.checkBossPhase(b); const p = g.player.pos; g.spawnEnemy('shard', p.x + 3, p.z + 3); });
+await page.waitForTimeout(3000);
 await page.screenshot({ path: `${out}/05-boss.png` });
-const s3 = await page.evaluate(() => { const g = window.__game; return { boss: !!g.boss, bossState: g.boss?.state, enemies: g.enemies.length, state: g.state }; });
+const s3 = await page.evaluate(() => { const g = window.__game; return { boss: !!g.boss, bossState: g.boss?.state, phase: g.boss?.phase, meteors: g.meteors.length, enemies: g.enemies.length, state: g.state }; });
 console.log(JSON.stringify({ info, s2, boonInfo, relicInfo, s3, errors }, null, 1));
 await browser.close();
 process.exit(errors.length ? 1 : 0);

@@ -115,7 +115,7 @@ h2.gold { color: #ffd27a; }
 
 #relics { font-size: 11px; font-weight: 700; color: #8ff0ff; text-shadow: 0 1px 3px #000; }
 .dmg.burn { font-size: 13px; color: #ffb040; }
-#hint { position: absolute; left: 50%; bottom: calc(24px + var(--sab)); transform: translate(-50%, 10px); max-width: 52vw; text-align: center; font-size: 13px; padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid rgba(255,210,150,.25); opacity: 0; transition: all .35s; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+#hint { position: absolute; left: 50%; bottom: calc(24px + var(--sab)); transform: translate(-50%, 10px); max-width: min(44vw, 420px); text-align: center; font-size: 13px; padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid rgba(255,210,150,.25); opacity: 0; transition: all .35s; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 #hint.show { opacity: 1; transform: translate(-50%, 0); }
 #hint b { color: var(--ember); }
 #boon-cards { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; max-width: 760px; }
@@ -128,3 +128,8 @@ h2.gold { color: #ffd27a; }
 @keyframes boonIn { from { opacity: 0; transform: translateY(20px) scale(.95); } }
 @media (orientation: portrait) { .screen button.boon { width: 100%; max-width: 320px; flex-direction: row; text-align: left; } .boon i { flex: none; } }
 @media (max-height: 430px) { .screen button.boon { width: 180px; padding: 12px 10px; } }
+
+body.lefty #buttons { right: auto; left: calc(16px + var(--sal)); transform: scaleX(-1); }
+body.lefty #buttons .act em, body.lefty #buttons svg { transform: scaleX(-1); }
+body.lefty #btn-nova svg { transform: scaleX(-1) rotate(-90deg); }
+.opts input[type=range] { width: 130px; accent-color: var(--ember); }

@@ -52,7 +52,7 @@ export class Input {
   onTouchStart(e) {
     e.preventDefault();
     for (const t of e.changedTouches) {
-      const leftSide = t.clientX < window.innerWidth * 0.45;
+      const leftSide = this.lefty ? t.clientX > window.innerWidth * 0.55 : t.clientX < window.innerWidth * 0.45;
       if (leftSide && this.joyTouch === null) {
         this.joyTouch = { id: t.identifier, ox: t.clientX, oy: t.clientY };
         this.joyBase.style.transform = `translate(${t.clientX}px, ${t.clientY}px)`;

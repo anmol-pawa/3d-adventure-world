@@ -4,6 +4,7 @@ import { damp, angleDamp, clamp } from './noise.js';
 const TYPES = {
   husk:   { hp: 45,  speed: 3.6, radius: 0.55, scale: 1.0, dmg: 10, range: 1.7, windup: 0.55, cooldown: 1.2, score: 100, ember: 6, color: 0x8a3aff },
   brute:  { hp: 160, speed: 2.4, radius: 1.0,  scale: 1.75, dmg: 22, range: 2.9, windup: 0.95, cooldown: 2.0, score: 300, ember: 14, color: 0xff3a6a },
+  shard:  { hp: 22,  speed: 6.2, radius: 0.45, scale: 0.8, dmg: 20, range: 2.0, windup: 0.6, cooldown: 1, score: 120, ember: 4, color: 0xffc030, explode: true },
   wisp:   { hp: 32,  speed: 4.2, radius: 0.5,  scale: 0.9, dmg: 12, range: 13,  windup: 0.7, cooldown: 2.2, score: 150, ember: 8, color: 0x3ad0ff, ranged: true },
   warden: { hp: 2200, speed: 3.0, radius: 2.2, scale: 3.2, dmg: 28, range: 4.5, windup: 1.0, cooldown: 1.4, score: 5000, ember: 0, color: 0xff5a2a, boss: true },
 };
@@ -46,6 +47,15 @@ function buildModel(type, cfg) {
       parts.arms.push(pivot);
     }
     for (const sx of [-1, 1]) { const l = add(new THREE.CylinderGeometry(0.09, 0.14, 0.7, 5), bodyMat, sx * 0.2, 0.35, 0); parts.arms.length; l.userData.leg = sx; }
+  } else if (type === 'shard') {
+    const core = add(new THREE.IcosahedronGeometry(0.42, 0), bodyMat, 0, 0.7, 0);
+    parts.core = core;
+    for (let i = 0; i < 10; i++) {
+      const sp = add(new THREE.ConeGeometry(0.09, 0.55, 4), glowMat, 0, 0.7, 0);
+      const d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize();
+      sp.position.addScaledVector(d, 0.42); sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    }
+    for (const sx of [-0.12, 0.12]) add(new THREE.SphereGeometry(0.05, 5, 4), glowMat, sx, 0.8, 0.38);
   } else if (type === 'wisp') {
     const core = add(new THREE.IcosahedronGeometry(0.42, 0), bodyMat, 0, 0, 0);
     parts.core = core;
@@ -199,13 +209,14 @@ export class Enemy {
             if (dist < 6) this.beginAttack(r < 0.6 ? 'slam' : 'sweep');
             else if (r < 0.35) this.beginAttack('barrage');
             else if (r < 0.6) this.beginAttack('charge');
+            else if (this.phase === 3 && r < 0.75) this.beginAttack('meteor');
             else if (r < 0.8 && g.countAlive() < 6) this.beginAttack('summon');
             else this.beginAttack('slam');
           }
         } else {
           speed = dist > cfg.range * 0.8 ? cfg.speed : 0;
           // light flanking: approach at an angle depending on index
-          if (dist < cfg.range + 0.4 && this.cd <= 0) this.beginAttack('melee');
+          if (dist < cfg.range + 0.4 && this.cd <= 0) this.beginAttack(cfg.explode ? 'explode' : 'melee');
         }
         break;
       }
@@ -258,6 +269,8 @@ export class Enemy {
     if (k === 'sweep') return 6;
     if (k === 'melee') return this.cfg.range * (this.type === 'brute' ? 1.1 : 1);
     if (k === 'charge') return 2.5;
+    if (k === 'explode') return 3.2;
+    if (k === 'meteor') return 3;
     return 1.5;
   }
   teleOffset() { return this.attackKind === 'melee' ? this.cfg.range * 0.5 : this.attackKind === 'sweep' ? 1.5 : 0; }
@@ -317,6 +330,20 @@ export class Enemy {
       case 'charge':
         this.state = 'charging'; this.t = 0; this.chargeHit = false; g.audio.play('roar');
         break;
+      case 'explode': {
+        g.explosion(p.x, p.y, p.z, this.attackRadius(), cfg.dmg, cfg.color, this);
+        this.die();
+        return;
+      }
+      case 'meteor': {
+        g.audio.play('roar'); g.shake(0.5);
+        const n = 7;
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 2 + Math.random() * 9;
+          g.spawnMeteor(g.player.pos.x + Math.cos(a) * r, g.player.pos.z + Math.sin(a) * r, 1.1 + i * 0.18, cfg.dmg * 0.8);
+        }
+        break;
+      }
       case 'summon': {
         g.audio.play('roar'); g.shake(0.6);
         const n = this.phase === 2 ? 4 : 3;
@@ -337,7 +364,13 @@ export class Enemy {
     const walk = Math.sin(tt * (5 + sp)) * clamp(sp / 3, 0, 1);
     const wind = this.state === 'windup' ? clamp(this.t / this.windupDur, 0, 1) : 0;
 
-    if (this.type === 'wisp') {
+    if (this.type === 'shard') {
+      m.core.rotation.y += dt * (4 + wind * 30);
+      m.body.rotation.y += dt * (3 + wind * 25);
+      m.body.position.y = Math.abs(Math.sin(tt * 12)) * 0.25;
+      const s = 1 + wind * 0.5; m.body.scale.setScalar(s);
+      m.glowMat.emissiveIntensity = 3 + wind * 10 * (Math.sin(tt * 40) > 0 ? 1 : 0.3);
+    } else if (this.type === 'wisp') {
       m.body.position.y = 2.2 + Math.sin(tt * 2) * 0.3;
       m.ring.rotation.y += dt * (2 + wind * 10);
       m.core.rotation.x += dt; m.core.rotation.y += dt * 1.3;
