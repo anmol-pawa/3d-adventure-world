@@ -11,10 +11,10 @@
 - [x] Ember Boons: pick 1 of 3 perks after each beacon (9 boons incl. Flame Wave, Wildfire, Phoenix)
 - [x] Sky brightens as beacons are lit; light pillars at lit beacons
 - [ ] Lock-on target toggle (tap enemy / button) + target reticle
-- [ ] Enemy variety: Shardlings (explode), Warden phase 3 (falling meteors)
+- [x] Shardlings (exploding, hurt other Hollow too) + Warden phase 3 meteor storm
 - [x] 6 hidden relics (exploration reward, shown on minimap when near)
 - [x] First-run contextual tutorial hints
 - [x] Adaptive resolution when fps drops (grass LOD still todo)
-- [ ] Native iOS wrapper (Capacitor) project for TestFlight / App Store
-- [ ] Settings: camera sensitivity, invert Y, left-handed button layout
+- [x] Native iOS wrapper (Capacitor, ios/) — landscape, fullscreen, 120Hz, icon + splash
+- [x] Settings: camera speed, invert Y, left-handed buttons
 - [ ] Achievements + run stats persisted

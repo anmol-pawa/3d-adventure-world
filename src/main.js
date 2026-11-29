@@ -67,6 +67,8 @@ class Game {
     this.fpsAcc = 0; this.fpsN = 0; this.frame = 0;
     this.renderer.setAnimationLoop(() => this.tick());
     $('best').textContent = store.get('best', 0).toLocaleString();
+    // inside the native iOS app (or an installed home-screen app) the "Add to Home Screen" tip is moot
+    if (window.Capacitor?.isNativePlatform?.() || navigator.standalone) document.querySelector('#title .hint')?.remove();
     window.__game = this; // handy for automated tests
   }
 

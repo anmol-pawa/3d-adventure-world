@@ -1,0 +1,11 @@
+{
+  "appId": "com.emberfall.game",
+  "appName": "Emberfall",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#1b1440",
+    "preferredContentMode": "mobile",
+    "scrollEnabled": false
+  }
+}

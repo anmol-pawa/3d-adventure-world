@@ -11,7 +11,7 @@ background:radial-gradient(circle at 50% 78%, #ff9a5a 0%, #8a3a6a 38%, #1b1440 7
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 512, height: 512 } });
   await p.setContent(html);
-  for (const s of [512, 192, 180]) {
+  for (const s of [1024, 512, 192, 180]) {
     await p.setViewportSize({ width: 512, height: 512 });
     const buf = await p.locator('#i').screenshot();
     const p2 = await b.newPage({ viewport: { width: s, height: s } });

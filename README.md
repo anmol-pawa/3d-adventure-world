@@ -39,6 +39,17 @@ npm run artifact   # single-file build used for the claude.ai artifact
 ```
 On iPhone, open the hosted URL in Safari, tap **Share → Add to Home Screen**, and launch it from the home screen to play full-screen in landscape.
 
+## Native iPhone app (App Store / TestFlight)
+The `ios/` folder holds a Capacitor Xcode project that wraps the game in a native app. It is landscape-only, full-screen with no status bar, and has 120 Hz ProMotion enabled (`CADisableMinimumFrameDurationOnPhone`). It includes the app icon and a launch screen.
+
+On a Mac with Xcode 16 or later:
+```bash
+npm install
+npm run ios        # builds the web game and copies it into ios/App/App/public
+npm run ios:open   # opens Xcode
+```
+In Xcode, select the **App** target. Under **Signing & Capabilities**, pick your team and change the bundle id (`com.emberfall.game`) to one you own. Then plug in the iPhone 17 Pro and press **Run**. For TestFlight, use **Product → Archive → Distribute App**.
+
 ## Code map
 - `src/main.js`: game loop, states, progression (trials, spawns, boss), camera, HUD, minimap
 - `src/world.js`: terrain generation, sky, water, foliage, altar, beacons, collisions
