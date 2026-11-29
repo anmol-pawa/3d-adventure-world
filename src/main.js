@@ -12,6 +12,7 @@ import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { clamp, damp, angleDamp } from './noise.js';
 import { occluderUniforms } from './occlusion.js';
+import { rollBoons } from './boons.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -40,7 +41,8 @@ class Game {
     this.input = new Input($('touch-layer'));
     this.audio.setMuted(store.get('muted', false));
 
-    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = [];
+    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = []; this.waves = [];
+    this.dprScale = 1; this.slowT = 0; this.fastT = 0;
     this.projGeo = new THREE.IcosahedronGeometry(0.32, 1);
     this.shardGeo = new THREE.OctahedronGeometry(0.16, 0);
     this.healGeo = new THREE.IcosahedronGeometry(0.25, 0);
@@ -78,7 +80,7 @@ class Game {
 
   applyQuality() {
     const high = this.quality === 'high';
-    const dpr = Math.min(window.devicePixelRatio || 1, high ? 2.5 : 1.6);
+    const dpr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, high ? 2.5 : 1.6) * this.dprScale);
     this.renderer.setPixelRatio(dpr);
     this.composer.setPixelRatio(dpr);
     const map = high ? 2048 : 1024;
@@ -88,6 +90,16 @@ class Game {
     }
     this.bloom.enabled = true;
     $('opt-quality').textContent = high ? 'High' : 'Battery';
+  }
+
+  // Keep the frame rate smooth: lower render scale when fps sags, restore it when there's headroom.
+  adaptResolution(fps) {
+    if (this.state !== 'playing') return;
+    if (fps < 45) { this.slowT++; this.fastT = 0; } else if (fps > 57) { this.fastT++; this.slowT = 0; } else { this.slowT = 0; this.fastT = 0; }
+    let next = this.dprScale;
+    if (this.slowT >= 2) { next = Math.max(0.55, this.dprScale - 0.15); this.slowT = 0; }
+    if (this.fastT >= 5) { next = Math.min(1, this.dprScale + 0.1); this.fastT = 0; }
+    if (next !== this.dprScale) { this.dprScale = next; this.resize(); }
   }
 
   resize() {
@@ -120,7 +132,7 @@ class Game {
     window.addEventListener('keydown', (e) => { if (this.state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { this.audio.unlock(); this.start(); } });
   }
 
-  show(id) { for (const s of ['title', 'pause', 'gameover', 'victory']) $(s).classList.toggle('show', s === id); document.body.classList.toggle('in-game', id === null); }
+  show(id) { for (const s of ['title', 'pause', 'gameover', 'victory', 'boons']) $(s).classList.toggle('show', s === id); document.body.classList.toggle('in-game', id === null); }
 
   banner(text, sub = '', dur = 2.2) {
     const b = $('banner');
@@ -139,9 +151,12 @@ class Game {
     this.dmg.clear();
     this.player.reset();
     this.player.pos.y = this.world.height(this.player.pos.x, this.player.pos.z);
-    for (let i = 0; i < this.world.beacons.length; i++) {
-      const b = this.world.beacons[i]; b.lit = false; b.progress = 0; b.flame.visible = false; b.light.intensity = 0; b.runeMat.emissiveIntensity = 0;
-    }
+    for (const w of this.waves) this.scene.remove(w.mesh);
+    this.waves = [];
+    this.world.unlightAll();
+    this.world.resetRelics(); this.relicsFound = 0;
+    this.pendingBoonT = 0;
+    this.tut = { step: store.get('tutorialDone', false) ? 99 : 0, t: 0 };
     this.world.altarCrystal.material.emissiveIntensity = 0.4;
     this.trial = null; this.boss = null; this.bossTriggered = false;
     this.spawnTimer = 6; this.runTime = 0; this.score = 0; this.kills = 0;
@@ -195,7 +210,9 @@ class Game {
       this.dmg.spawn(hp, String(dmg), isCrit ? 'crit' : '');
       this.fx.emit(hp.x - dir.x * e.radius, hp.y, hp.z - dir.z * e.radius, { count: isCrit ? 26 : 14, color: isCrit ? 0xffffff : 0xffb060, speed: 9, up: 2, size: 0.3, life: 0.4, gravity: 10 });
       this.fx.emit(hp.x, hp.y, hp.z, { count: 6, color: e.cfg.color, speed: 5, up: 2, size: 0.4, life: 0.5, gravity: 8 });
-      player.ember = Math.min(player.maxEmber, player.ember + 2.5);
+      player.ember = Math.min(player.maxEmber, player.ember + 2.5 * player.emberMul);
+      if (player.lifesteal) player.hp = Math.min(player.maxHp, player.hp + player.lifesteal);
+      if (player.ignite && !killed) { e.burn = 2 + player.ignite; }
       this.addCombo(dmg);
       if (e.cfg.boss && !killed) this.checkBossPhase(e);
     }
@@ -207,6 +224,7 @@ class Game {
         this.dmg.spawn(p.pos, 'PARRY', 'parry'); this.score += 50; hitAny = true;
       }
     }
+    if (s.slam && player.flameWave) this.spawnFlameWave(player);
     if (s.slam) {
       const fx = player.pos.x + f.x * 1.8, fz = player.pos.z + f.z * 1.8;
       this.fx.ring(fx, player.pos.y + 0.2, fz, { count: 26, color: 0xffa040, speed: 7, size: 0.45, life: 0.35 });
@@ -241,6 +259,82 @@ class Game {
     this.banner('EMBER NOVA', '', 1);
   }
 
+  burnTick(e) {
+    const dmg = Math.round(6 * this.player.damageMul);
+    e.hp -= dmg; e.flash = 0.05;
+    this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 1.6 * e.cfg.scale, e.pos.z), String(dmg), 'burn');
+    this.score += dmg;
+    if (e.hp <= 0) e.die(); else if (e.cfg.boss) this.checkBossPhase(e);
+  }
+
+  spawnFlameWave(player) {
+    const f = player.forward();
+    const mesh = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.2, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.rotation.x = Math.PI / 2; mesh.rotation.z = -player.yaw;
+    const wrap = new THREE.Group(); wrap.add(mesh);
+    wrap.position.set(player.pos.x + f.x * 1.5, player.pos.y + 0.9, player.pos.z + f.z * 1.5);
+    wrap.rotation.y = player.yaw; mesh.rotation.set(Math.PI / 2, 0, 0);
+    this.scene.add(wrap);
+    this.waves.push({ mesh: wrap, dir: f.clone(), t: 0, hit: new Set(), dmg: Math.round(28 * player.damageMul * player.flameWave) });
+  }
+
+  updateFlameWaves(dt) {
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i]; w.t += dt;
+      w.mesh.position.addScaledVector(w.dir, dt * 16);
+      w.mesh.position.y = this.world.height(w.mesh.position.x, w.mesh.position.z) + 0.9;
+      w.mesh.scale.setScalar(1 + w.t * 1.5);
+      w.mesh.children[0].material.opacity = 0.8 * (1 - w.t / 0.7);
+      this.fx.emit(w.mesh.position.x, w.mesh.position.y, w.mesh.position.z, { count: 3, color: 0xff8030, speed: 2, up: 2, size: 0.7, life: 0.4, gravity: -2, jitter: 1.5 });
+      for (const e of this.enemies) {
+        if (e.dead || e.state === 'spawn' || w.hit.has(e)) continue;
+        if (Math.hypot(e.pos.x - w.mesh.position.x, e.pos.z - w.mesh.position.z) < e.radius + 1.6 + w.t * 1.5) {
+          w.hit.add(e);
+          const killed = e.takeHit(w.dmg, w.dir, 8);
+          if (this.player.ignite && !killed) e.burn = 2 + this.player.ignite;
+          this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 1.4 * e.cfg.scale, e.pos.z), String(w.dmg), 'crit');
+          this.addCombo(w.dmg);
+          if (e.cfg.boss && !killed) this.checkBossPhase(e);
+        }
+      }
+      if (w.t > 0.7) { this.scene.remove(w.mesh); w.mesh.children[0].geometry.dispose(); w.mesh.children[0].material.dispose(); this.waves.splice(i, 1); }
+    }
+  }
+
+  offerBoons() {
+    const choices = rollBoons(this.player.boons);
+    const box = $('boon-cards'); box.innerHTML = '';
+    choices.forEach((b) => {
+      const el = document.createElement('button');
+      el.className = 'boon';
+      el.innerHTML = `<i>${b.icon}</i><b>${b.name}</b><span>${b.desc}</span>`;
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        b.apply(this.player); this.player.boons.push(b.id);
+        this.audio.play('heal');
+        this.state = 'playing'; this.show(null); this.input.reset(); this.clock.getDelta();
+      });
+      box.appendChild(el);
+    });
+    this.state = 'boon'; this.show('boons');
+  }
+
+  // first-run contextual hints
+  updateTutorial(dt) {
+    const T = this.tut; if (T.step >= 99) return;
+    T.t += dt;
+    const hint = (txt) => { const h = $('hint'); if (h.dataset.txt !== txt) { h.dataset.txt = txt; h.innerHTML = txt; } h.classList.toggle('show', !!txt); };
+    const p = this.player;
+    const touch = matchMedia('(pointer: coarse)').matches;
+    if (T.step === 0) { hint(touch ? 'Drag on the <b>left</b> side to move · drag on the <b>right</b> to look' : '<b>WASD</b> to move · drag mouse to look'); if (T.t > 2 && Math.hypot(p.vel.x, p.vel.z) > 3) { T.step = 1; T.t = 0; } }
+    else if (T.step === 1) { hint('Follow the <b>◆ marker</b> to the first beacon'); if (T.t > 4) { T.step = 2; T.t = 0; hint(''); } }
+    else if (T.step === 2) { if (this.nearestEnemy(p.pos, 12)) { T.step = 3; T.t = 0; } }
+    else if (T.step === 3) { hint(touch ? 'Tap <b>⚔</b> (or anywhere on the right) to strike · 3 hits make a combo' : '<b>J</b> or click to strike · 3 hits make a combo'); if (T.t > 5) { T.step = 4; T.t = 0; } }
+    else if (T.step === 4) { hint(touch ? 'Tap <b>»</b> to dash through attacks when the ground glows' : '<b>Shift</b> to dash through attacks when the ground glows'); if (T.t > 5) { T.step = 5; T.t = 0; hint(''); } }
+    else if (T.step === 5) { if (p.ember >= p.maxEmber) { hint(touch ? 'Ember full! Tap <b>✹</b> to unleash an Ember Nova' : 'Ember full! Press <b>E</b> for Ember Nova'); T.step = 6; T.t = 0; } }
+    else if (T.step === 6) { if (T.t > 5 || p.ember < p.maxEmber) { hint(''); T.step = 99; store.set('tutorialDone', true); } }
+  }
+
   addCombo(dmg) {
     this.combo++; this.comboT = 2.5; this.maxCombo = Math.max(this.maxCombo, this.combo);
     const mult = 1 + Math.floor(this.combo / 10) * 0.5;
@@ -250,6 +344,7 @@ class Game {
   hurtPlayer(dmg, from, kb = 8) {
     const p = this.player;
     if (p.invuln > 0 || p.dead || this.state !== 'playing') return;
+    dmg = Math.max(1, Math.round(dmg * (1 - p.armor)));
     p.hp -= dmg; p.invuln = 0.8; p.hurtT = 0.8; p.lastHurt = 0;
     const dir = new THREE.Vector3(p.pos.x - from.x, 0, p.pos.z - from.z).normalize();
     p.vel.x += dir.x * kb; p.vel.z += dir.z * kb; p.vel.y = Math.max(p.vel.y, kb * 0.35);
@@ -259,6 +354,12 @@ class Game {
     this.shake(0.7); this.audio.play('hurt'); this.vibrate(30);
     this.combo = 0;
     const v = $('vignette'); v.classList.remove('hit'); void v.offsetWidth; v.classList.add('hit');
+    if (p.hp <= 0 && p.revive > 0) {
+      p.revive--; p.hp = Math.round(p.maxHp * 0.5); p.invuln = 2.5;
+      this.banner('PHOENIX ASH', 'The flame rekindles', 2);
+      this.nova(p);
+      return;
+    }
     if (p.hp <= 0) {
       p.hp = 0; p.dead = true; p.root.visible = false;
       this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 120, color: 0xffa040, speed: 9, up: 4, size: 0.6, life: 1.5, gravity: 5 });
@@ -376,8 +477,19 @@ class Game {
           if (lit < 3) this.banner('BEACON LIT', `${lit} / 3 — Blade +15%, Vitality +15`, 3);
           else this.banner('ALL BEACONS LIT', 'Return to the altar…', 3.5);
           this.trial = null;
+          this.pendingBoonT = 2.6;
         }
       }
+    }
+    if (this.pendingBoonT > 0) { this.pendingBoonT -= dt; if (this.pendingBoonT <= 0) this.offerBoons(); }
+    // hidden relics
+    for (const r of this.world.relics) {
+      if (r.taken || Math.hypot(p.pos.x - r.x, p.pos.z - r.z) > 1.8 || Math.abs(p.pos.y + 1 - r.group.position.y) > 3) continue;
+      r.taken = true; r.group.visible = false; this.relicsFound++;
+      p.damageMul += 0.05; p.maxHp += 10; p.hp += 10; this.score += 1000;
+      this.audio.play('beacon');
+      this.fx.emit(r.x, r.group.position.y, r.z, { count: 80, color: 0x40e0ff, speed: 8, up: 4, size: 0.5, life: 1, gravity: 3 });
+      this.banner(`Relic ${this.relicsFound} / ${this.world.relics.length}`, 'Blade +5% · Vitality +10', 2.2);
     }
     // boss trigger
     if (this.tier === 3 && !this.bossTriggered && Math.hypot(p.pos.x, p.pos.z) < 22) {
@@ -502,7 +614,7 @@ class Game {
       if (m.position.y < gh) { m.position.y = gh; k.vel.y = Math.abs(k.vel.y) * 0.4; }
       m.rotation.y += dt * 4; m.rotation.x += dt * 2;
       if (d < 1.1 && k.t > 0.3 && !p.dead) {
-        if (k.kind === 'shard') { p.ember = Math.min(p.maxEmber, p.ember + 3); this.score += 10; this.audio.play('pickup'); }
+        if (k.kind === 'shard') { p.ember = Math.min(p.maxEmber, p.ember + 3 * p.emberMul); this.score += 10; this.audio.play('pickup'); }
         else { p.hp = Math.min(p.maxHp, p.hp + 18); this.audio.play('heal'); this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2, p.pos.z), '+18', 'heal'); }
         this.fx.emit(m.position.x, m.position.y, m.position.z, { count: 6, color: k.kind === 'shard' ? 0xffb050 : 0x60ff9a, speed: 3, size: 0.3, life: 0.3 });
         this.scene.remove(m); this.pickups.splice(i, 1);
@@ -565,6 +677,7 @@ class Game {
     const dot = (x, z, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc((x - p.x) * k, (z - p.z) * k, r, 0, Math.PI * 2); ctx.fill(); };
     dot(0, 0, 5, this.tier === 3 ? '#c080ff' : '#6a5a8a');
     for (const b of this.world.beacons) { dot(b.x, b.z, 6, b.lit ? '#ffa040' : '#2a2a3a'); ctx.strokeStyle = '#ffd090'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc((b.x - p.x) * k, (b.z - p.z) * k, 6, 0, Math.PI * 2); ctx.stroke(); }
+    for (const r of this.world.relics) if (!r.taken && Math.hypot(r.x - p.x, r.z - p.z) < 45) dot(r.x, r.z, 3.5, '#40e0ff');
     for (const e of this.enemies) if (!e.dead) dot(e.pos.x, e.pos.z, e.cfg.boss ? 6 : 2.5, e.cfg.boss ? '#ff4020' : '#ff4a6a');
     ctx.restore();
     // player arrow (always up, since the map rotates with the camera)
@@ -583,6 +696,7 @@ class Game {
     $('btn-nova').style.setProperty('--charge', String(p.ember / p.maxEmber));
     $('btn-dash').style.setProperty('--cd', String(p.dashCd / 0.75));
     $('score').textContent = Math.round(this.score).toLocaleString();
+    $('relics').textContent = `◆ ${this.relicsFound} / ${this.world.relics.length}`;
     const c = $('combo');
     if (this.combo >= 3) { c.classList.add('show'); c.querySelector('b').textContent = this.combo; } else c.classList.remove('show');
     if (this.frame % 10 === 0 || force) {
@@ -619,7 +733,12 @@ class Game {
     let dt = Math.min(this.clock.getDelta(), 1 / 20);
     this.frame++;
     this.fpsAcc += dt; this.fpsN++;
-    if (this.fpsAcc > 1) { $('fps').textContent = Math.round(this.fpsN / this.fpsAcc) + ' fps'; this.fpsAcc = 0; this.fpsN = 0; }
+    if (this.fpsAcc > 1) {
+      const fps = this.fpsN / this.fpsAcc;
+      $('fps').textContent = Math.round(fps) + ' fps';
+      this.fpsAcc = 0; this.fpsN = 0;
+      this.adaptResolution(fps);
+    }
     this.input.poll();
     if (this.input.consume('pause')) { if (this.state === 'playing') this.pause(); else if (this.state === 'paused') this.resume(); }
 
@@ -634,6 +753,8 @@ class Game {
       this.separateEnemies();
       this.updateProjectiles(sdt);
       this.updatePickups(sdt);
+      this.updateFlameWaves(sdt);
+      this.updateTutorial(dt);
       this.updateProgression(sdt);
       this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
       // music intensity follows nearby threats
@@ -671,7 +792,7 @@ class Game {
     const t = Math.floor(this.runTime), time = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     const html = `<div><span>Score</span><b>${score.toLocaleString()}${isBest ? ' ★' : ''}</b></div>
       <div><span>Time</span><b>${time}</b></div><div><span>Hollow slain</span><b>${this.kills}</b></div>
-      <div><span>Best combo</span><b>${this.maxCombo}</b></div><div><span>Beacons</span><b>${this.tier} / 3</b></div>`;
+      <div><span>Best combo</span><b>${this.maxCombo}</b></div><div><span>Beacons</span><b>${this.tier} / 3</b></div><div><span>Relics</span><b>${this.relicsFound} / ${this.world.relics.length}</b></div>`;
     $(won ? 'victory-stats' : 'gameover-stats').innerHTML = html;
     this.show(won ? 'victory' : 'gameover');
   }

@@ -35,7 +35,39 @@ export class World {
     this.buildAltar();
     this.buildBeacons();
     this.buildMotes();
+    this.buildRelics();
+    this.restoreTarget = 0; this.restore = 0;
+    this.palettes = [
+      { top: 0x1b1440, mid: 0x8a3a6a, horizon: 0xff9a5a, fog: 0x9a4f6a, density: 0.0062, hemi: 0.9, sun: 2.6 },
+      { top: 0x3a5aa8, mid: 0xd98a8a, horizon: 0xffd8a0, fog: 0xd8a090, density: 0.0042, hemi: 1.25, sun: 3.2 },
+    ];
   }
+
+  buildRelics() {
+    const rand = this.rand;
+    const geo = new THREE.OctahedronGeometry(0.5, 0);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x40e0ff, emissive: 0x30c0ff, emissiveIntensity: 2.5, flatShading: true, metalness: 0.4, roughness: 0.2 });
+    const ringGeo = new THREE.TorusGeometry(0.8, 0.05, 6, 24);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd080 });
+    this.relics = [];
+    let tries = 0;
+    while (this.relics.length < 6 && tries++ < 5000) {
+      const a = rand() * Math.PI * 2, r = 30 + rand() * 95;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, h = this.height(x, z);
+      if (h < 2.5 || h > 17) continue;
+      if (BEACONS.some((b) => Math.hypot(b.x - x, b.z - z) < 18)) continue;
+      if (this.relics.some((o) => Math.hypot(o.x - x, o.z - z) < 38)) continue;
+      if (this.colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1.2)) continue;
+      const g = new THREE.Group();
+      const gem = new THREE.Mesh(geo, mat); gem.scale.y = 1.5; gem.castShadow = true; g.add(gem);
+      const ring = new THREE.Mesh(ringGeo, ringMat); g.add(ring);
+      g.position.set(x, h + 1.4, z);
+      this.scene.add(g);
+      this.relics.push({ x, z, y: h + 1.4, group: g, gem, ring, taken: false });
+    }
+  }
+
+  resetRelics() { for (const r of this.relics) { r.taken = false; r.group.visible = true; } }
 
   rawHeight(x, z) {
     const d = Math.hypot(x, z) / ISLAND_R;
@@ -364,6 +396,30 @@ export class World {
   lightBeacon(i) {
     const b = this.beacons[i];
     b.lit = true; b.flame.visible = true; b.light.intensity = 60; b.runeMat.emissiveIntensity = 3;
+    if (!b.beam) {
+      // a pillar of light visible across the island
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.1, 140, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffa050, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+      beam.position.set(b.x, b.y + 76, b.z);
+      this.scene.add(beam); b.beam = beam;
+    }
+    b.beam.visible = true;
+    this.restoreTarget = this.beacons.filter((x) => x.lit).length / 3;
+  }
+
+  unlightAll() {
+    for (const b of this.beacons) { b.lit = false; b.progress = 0; b.flame.visible = false; b.light.intensity = 0; b.runeMat.emissiveIntensity = 0; if (b.beam) b.beam.visible = false; }
+    this.restoreTarget = 0; this.restore = 0; this.applyPalette(0);
+  }
+
+  applyPalette(t) {
+    const [a, b] = this.palettes, c = new THREE.Color(), u = this.skyUniforms;
+    const mix = (x, y) => c.set(x).lerp(new THREE.Color(y), t);
+    u.top.value.copy(mix(a.top, b.top)); u.mid.value.copy(mix(a.mid, b.mid)); u.horizon.value.copy(mix(a.horizon, b.horizon));
+    this.scene.fog.color.copy(mix(a.fog, b.fog));
+    this.scene.fog.density = lerp(a.density, b.density, t);
+    this.hemi.intensity = lerp(a.hemi, b.hemi, t);
+    this.sun.intensity = lerp(a.sun, b.sun, t);
   }
 
   update(dt, focus) {
@@ -374,6 +430,9 @@ export class World {
     // shadow camera follows the player for crisp shadows near the action
     this.sun.position.copy(focus).add(this.sunOffset);
     this.sun.target.position.copy(focus);
+    if (Math.abs(this.restore - this.restoreTarget) > 0.001) { this.restore += Math.sign(this.restoreTarget - this.restore) * Math.min(Math.abs(this.restoreTarget - this.restore), dt * 0.12); this.applyPalette(this.restore); }
+    for (const r of this.relics) if (!r.taken) { r.gem.rotation.y += dt * 1.5; r.ring.rotation.x = this.time * 0.9; r.ring.rotation.y = this.time * 0.6; r.group.position.y = r.y + Math.sin(this.time * 2 + r.x) * 0.2; }
+    for (const b of this.beacons) if (b.beam && b.beam.visible) b.beam.material.opacity = 0.22 + Math.sin(this.time * 2 + b.angle) * 0.06;
     this.altarCrystal.rotation.y += dt * 0.5;
     this.altarCrystal.position.y = 4.2 + Math.sin(this.time * 1.2) * 0.25;
     for (const b of this.beacons) {

@@ -101,7 +101,7 @@ export class Enemy {
     this.yaw = Math.random() * Math.PI * 2;
     this.radius = cfg.radius;
     this.state = 'spawn'; this.t = 0; this.cd = 0.6 + Math.random();
-    this.flash = 0; this.stagger = 0; this.dead = false; this.removeT = 0;
+    this.flash = 0; this.stagger = 0; this.dead = false; this.removeT = 0; this.burn = 0; this.burnTick = 0;
     this.trial = !!opts.trial;
     this.phase = 1; this.attackKind = null; this.strafe = Math.random() < 0.5 ? 1 : -1;
     this.m = buildModel(type, cfg);
@@ -157,6 +157,11 @@ export class Enemy {
       return this.removeT > 0.25;
     }
 
+    if (this.burn > 0 && this.state !== 'spawn') {
+      this.burn -= dt; this.burnTick -= dt;
+      if (Math.random() < dt * 20) g.fx.emit(this.pos.x, this.pos.y + cfg.scale, this.pos.z, { count: 1, color: 0xff7020, speed: 1, up: 2, size: 0.5, life: 0.5, gravity: -1, jitter: cfg.radius * 1.5 });
+      if (this.burnTick <= 0) { this.burnTick = 0.5; g.burnTick(this); if (this.dead) return false; }
+    }
     const toP = new THREE.Vector3(player.pos.x - this.pos.x, 0, player.pos.z - this.pos.z);
     const dist = toP.length(); if (dist > 1e-4) toP.divideScalar(dist);
     const targetYaw = Math.atan2(toP.x, toP.z);

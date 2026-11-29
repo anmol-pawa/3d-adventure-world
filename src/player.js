@@ -22,7 +22,7 @@ export class Player {
     this.dashT = 0; this.dashCd = 0; this.dashDir = new THREE.Vector3();
     this.invuln = 0; this.hurtT = 0; this.novaT = 0;
     this.runPhase = 0; this.dead = false; this.lastHurt = 99;
-    this.damageMul = 1; this.speedMul = 1;
+    this.resetStats();
     this.buildModel();
     this.buildTrail();
   }
@@ -138,7 +138,14 @@ export class Player {
 
   forward(out = new THREE.Vector3()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
 
+  resetStats() {
+    this.damageMul = 1; this.speedMul = 1; this.dashCdMul = 1; this.emberMul = 1;
+    this.lifesteal = 0; this.revive = 0; this.flameWave = 0; this.armor = 0; this.ignite = 0;
+    this.maxHp = 100; this.boons = [];
+  }
+
   reset() {
+    this.resetStats();
     this.pos.set(0, 6, 7); this.vel.set(0, 0, 0); this.yaw = Math.PI;
     this.hp = this.maxHp; this.ember = 0; this.attack = null; this.dashT = 0; this.dashCd = 0;
     this.invuln = 0; this.dead = false; this.novaT = 0; this.comboIdx = 0;
@@ -164,7 +171,7 @@ export class Player {
 
     // --- actions
     if (input.consume('dash') && this.dashCd <= 0 && !this.novaT) {
-      this.dashT = 0.2; this.dashCd = 0.75; this.invuln = Math.max(this.invuln, 0.3);
+      this.dashT = 0.2; this.dashCd = 0.75 * this.dashCdMul; this.invuln = Math.max(this.invuln, 0.3);
       this.dashDir.copy(mag > 0.1 ? wish : this.forward());
       this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
       this.attack = null;
