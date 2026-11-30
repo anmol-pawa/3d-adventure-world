@@ -20,7 +20,7 @@
 - [x] Wind sway for grass + trees (vertex shader, instanced)
 - [x] Game controller support (Gamepad API: Xbox/PlayStation/MFi), touch buttons auto-hide
 - [x] Native haptics via @capacitor/haptics (Taptic Engine), toggle in Settings
-- [ ] Lighting pass: god rays, water sun glint, footstep dust, hit sparks on terrain
+- [x] Lighting/juice pass: sun lens flare (procedural textures), footstep dust, water splashes
 - [x] Lock-on (T / ⌖ button): reticle, camera framing, aim + skills target the lock, auto-advance on kill
 - [x] 14 achievements per slot with unlock toasts + Records tab
 - [x] Save codes: export a slot as EMBER1: code (copy), import into any slot on another device
@@ -28,3 +28,8 @@
 - [x] Floor boss signatures: Frost Breath (slow cone), Bramble Chase (root spikes), Eruption (fire field + meteors), Starfall Blink (teleport + star ring); boss tinted per floor
 - [x] Floor briefing lore card on arrival (+ Seren intro on Floor 2)
 - [x] Perfect Evade: dash through an attack → 1.4 s world slow-mo, +20 ember, achievement
+- [ ] Balance pass: simulate a floor-1→3 run, tune HP/damage curves and drop rates
+- [ ] Mobile perf audit: draw-call count, instanced enemies, cap particle count on Battery mode
+- [ ] Accessibility: colorblind-safe telegraphs (pattern + color), larger-text option, reduced-motion (no shake/flash)
+- [ ] Optional permadeath "Iron Oath" save slot mode (higher drop rates)
+- [ ] Daily challenge floor (seeded by date) with local leaderboard

@@ -7,6 +7,7 @@ export const WORLD_SIZE = 340;
 export const ISLAND_R = 150;
 
 import { themeFor } from './themes.js';
+import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
 
 // Beacon sites on a ring around the central altar; rotated per floor
 function beaconSites(rand) {
@@ -162,6 +163,18 @@ export class World {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.04;
     this.root.add(this.sun, this.sun.target);
+    // lens flare at the sun (textures drawn on canvases, no image files)
+    const tex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const glow = tex(256, (x, n) => { const g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); g.addColorStop(0, 'rgba(255,240,210,1)'); g.addColorStop(0.15, 'rgba(255,190,120,.6)'); g.addColorStop(1, 'rgba(255,120,60,0)'); x.fillStyle = g; x.fillRect(0, 0, n, n); });
+    const ring = tex(128, (x, n) => { const g = x.createRadialGradient(n / 2, n / 2, n * 0.3, n / 2, n / 2, n / 2); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.7, 'rgba(255,200,160,.35)'); g.addColorStop(1, 'rgba(255,200,160,0)'); x.fillStyle = g; x.fillRect(0, 0, n, n); });
+    const flare = new Lensflare();
+    const sunCol = new THREE.Color(this.theme.sunColor);
+    flare.addElement(new LensflareElement(glow, 380, 0, sunCol));
+    flare.addElement(new LensflareElement(ring, 60, 0.6));
+    flare.addElement(new LensflareElement(ring, 90, 0.75));
+    flare.addElement(new LensflareElement(ring, 140, 0.95));
+    this.flare = new THREE.Object3D(); this.flare.add(flare);
+    this.root.add(this.flare);
   }
 
   buildTerrain() {
@@ -473,6 +486,7 @@ export class World {
     // shadow camera follows the player for crisp shadows near the action
     this.sun.position.copy(focus).add(this.sunOffset);
     this.sun.target.position.copy(focus);
+    this.flare.position.copy(focus).addScaledVector(this.skyUniforms.sunDir.value, 600);
     if (Math.abs(this.restore - this.restoreTarget) > 0.001) { this.restore += Math.sign(this.restoreTarget - this.restore) * Math.min(Math.abs(this.restoreTarget - this.restore), dt * 0.12); this.applyPalette(this.restore); }
     for (const r of this.relics) if (!r.taken) { r.gem.rotation.y += dt * 1.5; r.ring.rotation.x = this.time * 0.9; r.ring.rotation.y = this.time * 0.6; r.group.position.y = r.y + Math.sin(this.time * 2 + r.x) * 0.2; }
     for (const b of this.beacons) if (b.beam && b.beam.visible) b.beam.material.opacity = 0.22 + Math.sin(this.time * 2 + b.angle) * 0.06;
