@@ -251,7 +251,7 @@ class Game {
     this.pendingBoonT = 0;
     this.tut = { step: store.get('tutorialDone', false) ? 99 : 0, t: 0 };
     this.world.altarCrystal.material.emissiveIntensity = 0.4;
-    this.trial = null; this.boss = null; this.bossTriggered = false; this.lockTarget = null; this.slowmo = 0;
+    this.trial = null; this.boss = null; this.bossTriggered = false; this.lockTarget = null; this.slowmo = 0; this.cine = null; document.body.classList.remove('cine');
     this.canvas.classList.remove('slowmo');
     this.spawnTimer = 6;
     if (!keepHero) { this.runTime = 0; this.score = 0; this.kills = 0; this.maxCombo = 0; this.ach = { got: {}, parries: 0, switches: 0 }; }
@@ -466,6 +466,17 @@ class Game {
     $('code-close').onclick = () => { box.hidden = true; };
   }
 
+  // ---------- boss intro: camera swoop + name card while the boss emerges
+  bossIntro(b) {
+    this.cine = { t: 0, dur: 2.6, boss: b };
+    document.body.classList.add('cine');
+    this.player.invuln = Math.max(this.player.invuln, 3);
+    const titles = ['Warden of the First Flame', 'Keeper of the Frozen Stair', 'Mother of the Overgrowth', 'Tyrant of the Caldera', 'Colossus of the Fallen Stars'];
+    const el = $('bosscard');
+    el.innerHTML = `<small>Floor ${this.floor} Guardian</small><b>${b.name}</b><span>${titles[(this.floor - 1) % titles.length]}</span>`;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+
   // ---------- local leaderboards
   showBoards() {
     const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -507,6 +518,7 @@ class Game {
     this.camYaw = 0; this.camTarget.copy(p.pos);
     this.boss = this.spawnEnemy('warden', 0, -2, { tier: 0 });
     this.state = 'playing'; this.start();
+    this.bossIntro(this.boss);
     this.banner(`Boss Rush ${r.round} / 5`, `${this.boss.name} · ${this.world.theme.name}`, 2.5);
   }
 
@@ -1397,6 +1409,7 @@ class Game {
       this.world.altarCrystal.material.emissiveIntensity = 5;
       this.boss = this.spawnEnemy('warden', 0, -2, { tier: 0 });
       this.ally.say('boss', true);
+      this.bossIntro(this.boss);
       this.banner(`${this.boss.name} rises`, `Floor ${this.floor} Boss · jump over its shockwaves!`, 3);
       document.querySelector('#bossbar .name').textContent = `${this.boss.name} · Lv ${this.boss.level}`;
       this.shake(1);
@@ -1467,7 +1480,17 @@ class Game {
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 3);
     const s = this.shakeAmt * this.shakeAmt * 0.5;
     cam.x += (Math.random() - 0.5) * s; cam.y += (Math.random() - 0.5) * s; cam.z += (Math.random() - 0.5) * s;
-    this.camera.lookAt(this.camTarget);
+    if (this.cine) {
+      const c = this.cine; c.t += dt;
+      const k = Math.min(1, c.t / 0.6), out = c.t > c.dur - 0.5 ? (c.t - (c.dur - 0.5)) / 0.5 : 0;
+      const bp = c.boss.pos, dir = new THREE.Vector3(p.pos.x - bp.x, 0, p.pos.z - bp.z).normalize();
+      const shot = new THREE.Vector3(bp.x + dir.x * 13 + dir.z * 4, bp.y + 5 + c.t * 0.6, bp.z + dir.z * 13 - dir.x * 4);
+      const look = new THREE.Vector3(bp.x, bp.y + 3.5, bp.z);
+      const w = (1 - Math.pow(1 - k, 3)) * (1 - out * out);
+      cam.lerp(shot, w);
+      this.camera.lookAt(this.camTarget.clone().lerp(look, w));
+      if (c.t >= c.dur) { this.cine = null; document.body.classList.remove('cine'); }
+    } else this.camera.lookAt(this.camTarget);
     occluderUniforms.uCamPos.value = cam;
     occluderUniforms.uHeroPos.value = this.camTarget;
   }
@@ -1703,6 +1726,7 @@ class Game {
         const calm = !this.trial && !(this.boss && !this.boss.dead) && !this.nearestEnemy(this.player.pos, 15) && !this.player.dead;
         if (calm) this.save('auto'); else this.saveTimer = 5;
       }
+      if (this.cine) this.input.reset();
       this.player.update(sdt, this.input, this.camYaw, this);
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         if (this.enemies[i].update(wdt)) { this.enemies[i].dispose(); this.enemies.splice(i, 1); }

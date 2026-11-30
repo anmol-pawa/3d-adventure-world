@@ -49,7 +49,7 @@
 - [x] Elite affixes: Shielded (barrier halves dmg), Hasted, Vampiric; gold plates, 2× EXP/gold; 6% on floors 2-5, 25%+ from floor 6
 - [x] Settings: touch button size + opacity sliders
 - [x] Onboarding: tutorial hints ring the button being taught
-- [ ] Boss intro: camera swoop to the boss + name card before the fight
+- [x] Boss intro: camera swoop + guardian name card, controls hidden, hero protected
 - [ ] Save slot thumbnails (small snapshot of where you saved)
 - [ ] Enemy death polish: obsidian shards that tumble and fade instead of a shrink
 - [ ] Tooltips: long-press a boon/skill/weapon for full details

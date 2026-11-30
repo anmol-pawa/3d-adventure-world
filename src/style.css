@@ -397,3 +397,11 @@ body.calm .act.teach { animation: none; box-shadow: 0 0 0 4px rgba(255,200,120,.
 .board ol { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 12px; }
 .board li { display: list-item; } .board li span { opacity: .8; } .board li b { float: right; color: #ffd27a; font-variant-numeric: tabular-nums; }
 .board li.today span { color: #90ffb8; opacity: 1; }
+
+#bosscard { position: absolute; left: 0; right: 0; bottom: 22%; display: flex; flex-direction: column; align-items: center; gap: 2px; opacity: 0; pointer-events: none; }
+#bosscard.show { animation: bosscard 2.6s ease forwards; }
+@keyframes bosscard { 0% { opacity: 0; letter-spacing: 18px; } 18% { opacity: 1; letter-spacing: 6px; } 80% { opacity: 1; } 100% { opacity: 0; } }
+#bosscard small { font-size: 11px; letter-spacing: 4px; text-transform: uppercase; color: #ffb090; }
+#bosscard b { font-size: clamp(28px, 6vw, 54px); font-weight: 900; color: #fff1e0; text-shadow: 0 0 24px #f40, 0 4px 0 #400; text-transform: uppercase; }
+#bosscard span { font-size: 13px; font-style: italic; opacity: .85; text-shadow: 0 1px 3px #000; }
+body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important; pointer-events: none !important; }
