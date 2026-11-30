@@ -1093,6 +1093,8 @@ class Game {
     // each floor mixes in its own special Hollow in place of some Husks/Wisps
     const sp = this.world.theme.special;
     if (sp && !opts.noSpecial && (type === 'husk' || type === 'wisp') && Math.random() < 0.4) type = sp;
+    // the dark belongs to the Wisps
+    if ((this.world.night || 0) > 0.5 && type === 'husk' && !opts.noSpecial && Math.random() < 0.4) type = 'wisp';
     // keep spawns on land
     for (let i = 0; i < 8 && this.world.height(x, z) < 0.8; i++) { x *= 0.85; z *= 0.85; }
     const e = new Enemy(this, type, x, z, { tier: this.tier, ...opts });

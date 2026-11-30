@@ -50,6 +50,7 @@ export class World {
     this.buildTablets();
     this.buildUpdrafts();
     this.buildChests();
+    this.buildNightLife();
     this.restoreTarget = 0; this.restore = 0;
     this.palettes = this.theme.palettes;
     this.applyPalette(0);
@@ -133,6 +134,33 @@ export class World {
     beam.position.y = 30; g.add(beam);
     g.position.set(best.x, best.h + 16, best.z); this.root.add(g);
     this.skyRelic = { x: best.x, y: best.h + 16, z: best.z, group: g, gem, ring, taken: false };
+  }
+
+  // night life: glowing mushrooms + fireflies (both fade in with night)
+  buildNightLife() {
+    const rand = this.rand, dummy = new THREE.Object3D();
+    const cap = new THREE.SphereGeometry(0.22, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2); cap.translate(0, 0.18, 0);
+    const stem = new THREE.CylinderGeometry(0.05, 0.07, 0.2, 5); stem.translate(0, 0.1, 0);
+    const geo = mergeGeometries([cap.toNonIndexed(), stem.toNonIndexed()]);
+    this.shroomMat = new THREE.MeshStandardMaterial({ color: 0x404060, emissive: 0x40e0ff, emissiveIntensity: 0.15, roughness: 0.6 });
+    const N = 160, im = new THREE.InstancedMesh(geo, this.shroomMat, N);
+    const col = new THREE.Color();
+    let i = 0, tries = 0;
+    while (i < N && tries++ < 6000) {
+      const x = (rand() - 0.5) * WORLD_SIZE * 0.8, z = (rand() - 0.5) * WORLD_SIZE * 0.8, h = this.height(x, z);
+      if (h < 1.8 || h > 11 || this.noise2(x * 0.03, z * 0.03) < 0.1) continue;
+      for (let k = 0; k < 3 && i < N; k++) {
+        const ox = x + (rand() - 0.5) * 1.5, oz = z + (rand() - 0.5) * 1.5;
+        dummy.position.set(ox, this.height(ox, oz) - 0.02, oz); dummy.rotation.y = rand() * 6; dummy.scale.setScalar(0.6 + rand() * 0.9); dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix); im.setColorAt(i, col.setHSL(rand() < 0.5 ? 0.52 : 0.8, 0.6, 0.7)); i++;
+      }
+    }
+    im.count = i; this.root.add(im);
+    const F = 140, fp = new Float32Array(F * 3);
+    for (let j = 0; j < F; j++) { fp[j * 3] = (rand() - 0.5) * 50; fp[j * 3 + 1] = 0.5 + rand() * 3; fp[j * 3 + 2] = (rand() - 0.5) * 50; }
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
+    this.fireflies = new THREE.Points(fg, new THREE.PointsMaterial({ map: this.motes.material.map, color: 0xd8ff70, size: 0.28, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.fireflies.frustumCulled = false; this.root.add(this.fireflies);
   }
 
   buildChests() {
@@ -594,6 +622,22 @@ export class World {
     for (const r of this.relics) if (!r.taken) { r.gem.rotation.y += dt * 1.5; r.ring.rotation.x = this.time * 0.9; r.ring.rotation.y = this.time * 0.6; r.group.position.y = r.y + Math.sin(this.time * 2 + r.x) * 0.2; }
     for (const b of this.beacons) if (b.beam && b.beam.visible) b.beam.material.opacity = 0.22 + Math.sin(this.time * 2 + b.angle) * 0.06;
     this.altarCrystal.rotation.y += dt * 0.5;
+    if (this.fireflies) {
+      const n = this.night || 0;
+      this.shroomMat.emissiveIntensity = 0.15 + n * 2.6;
+      this.fireflies.material.opacity = n * (0.7 + Math.sin(this.time * 6) * 0.3);
+      if (n > 0.01) {
+        const a = this.fireflies.geometry.attributes.position.array;
+        for (let j = 0; j < a.length; j += 3) {
+          a[j] += Math.sin(this.time * 0.9 + j) * dt * 0.8; a[j + 2] += Math.cos(this.time * 0.7 + j * 1.3) * dt * 0.8;
+          a[j + 1] = Math.max(this.height(a[j], a[j + 2]) + 0.4, a[j + 1] + Math.sin(this.time * 1.3 + j) * dt * 0.5);
+          if (a[j] - focus.x > 25) a[j] -= 50; else if (a[j] - focus.x < -25) a[j] += 50;
+          if (a[j + 2] - focus.z > 25) a[j + 2] -= 50; else if (a[j + 2] - focus.z < -25) a[j + 2] += 50;
+          if (a[j + 1] > this.height(a[j], a[j + 2]) + 4) a[j + 1] -= 3;
+        }
+        this.fireflies.geometry.attributes.position.needsUpdate = true;
+      }
+    }
     if (this.bonfire) { this.bonfire.flame.scale.set(1 + Math.sin(this.time * 11) * 0.1, 1 + Math.sin(this.time * 7) * 0.2, 1); this.bonfire.light.intensity = 9 + Math.sin(this.time * 13) * 2 + (this.night || 0) * 10; }
     this.altarCrystal.position.y = 4.2 + Math.sin(this.time * 1.2) * 0.25;
     for (const b of this.beacons) {

@@ -65,5 +65,5 @@
 - [x] Guarded chests (2 per floor): elite pack wakes on approach, hold to open after, gold + Rare+ weapon, saved
 - [x] Gilded Mimic: ~1 in 6 chests fights back (2.2× brute HP, 3× EXP), double gold on kill, achievement
 - [x] Rest bonfire in the plaza (G / button): full heal for hero + Seren, saves, toggles day/night tint (saved)
-- [ ] Night variety: more Wisps at night, glowing mushrooms, fireflies
+- [x] Night life: glowing mushroom clusters, fireflies, more Wisps after dark
 - [ ] Fishing spot by the shore (relaxing mini-game for gold/potions)
