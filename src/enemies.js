@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { damp, angleDamp, clamp } from './noise.js';
 import { mergeStatic } from './merge.js';
+import { BAL } from './balance.js';
 
 const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling', rime: 'Rime Stalker', thorn: 'Thornling', imp: 'Cinder Imp', star: 'Star Wisp' };
 // floor specials reuse a base rig
@@ -129,8 +130,8 @@ export class Enemy {
     this.game = game; this.type = type;
     const cfg = { ...TYPES[type] };
     const tier = opts.tier ?? 0, floor = game.floor || 1;
-    cfg.hp = Math.round(cfg.hp * (1 + tier * 0.35) * (1 + (floor - 1) * 0.6));
-    cfg.dmg = Math.round(cfg.dmg * (1 + tier * 0.2) * (1 + (floor - 1) * 0.3));
+    cfg.hp = Math.round(cfg.hp * (1 + tier * 0.35) * BAL.enemyHp(floor));
+    cfg.dmg = Math.round(cfg.dmg * (1 + tier * 0.2) * BAL.enemyDmg(floor));
     this.level = (floor - 1) * 6 + BASE_LV[type] + tier * 2;
     if (cfg.boss) {
       // each floor's boss wears its floor's colors and has a signature move
@@ -139,7 +140,7 @@ export class Enemy {
       if (sp) cfg.color = TYPES[sp].color;
     }
     this.name = cfg.boss ? BOSS_NAMES[(floor - 1) % BOSS_NAMES.length] : NAMES[type];
-    this.exp = Math.round(EXP[type] * (1 + (floor - 1) * 0.5) * (1 + tier * 0.25));
+    this.exp = Math.round(EXP[type] * BAL.enemyExp(floor) * (1 + tier * 0.25));
     this.cfg = cfg;
     this.hp = cfg.hp; this.maxHp = cfg.hp;
     this.pos = new THREE.Vector3(x, game.world.height(x, z), z);

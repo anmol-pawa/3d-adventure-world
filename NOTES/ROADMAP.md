@@ -28,7 +28,8 @@
 - [x] Floor boss signatures: Frost Breath (slow cone), Bramble Chase (root spikes), Eruption (fire field + meteors), Starfall Blink (teleport + star ring); boss tinted per floor
 - [x] Floor briefing lore card on arrival (+ Seren intro on Floor 2)
 - [x] Perfect Evade: dash through an attack → 1.4 s world slow-mo, +20 ember, achievement
-- [ ] Balance pass (needs real-device playtesting): HP/damage curves, drop rates, EXP pacing
+- [x] Balance model (scripts/balance.mjs) + curves in src/balance.js: husk ~2 hits, boss ~30 s, brute hit ~20-25% HP on floors 1-8; EXP curve steepened
+- [ ] Real-device playtest to confirm the modelled balance feels right (needs a human on an iPhone)
 - [x] Perf: merged static character meshes per material → busy-scene draw calls −42% (932→544 over 2 frames)
 - [x] Accessibility: reduce motion (defaults to iOS setting), large text, high-contrast striped telegraphs
 - [x] Iron Oath one-life slots: +50% gold/drops, save deleted on death, Hall of the Fallen on title

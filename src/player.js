@@ -3,6 +3,7 @@ import { damp, angleDamp, clamp } from './noise.js';
 import { SKILLS } from './skills.js';
 import { STARTER } from './loot.js';
 import { mergeStatic } from './merge.js';
+import { BAL } from './balance.js';
 
 // Weapon classes reshape the basic combo. Rapier: quick precise thrusts. Greatsword: slow, wide, heavy.
 export const CLASSES = {
@@ -183,7 +184,7 @@ export class Player {
     this.light.color.setHex(w.color);
   }
 
-  get expToNext() { return 60 + this.level * 45; }
+  get expToNext() { return BAL.expToNext(this.level); }
 
   reset() {
     this.resetStats();
