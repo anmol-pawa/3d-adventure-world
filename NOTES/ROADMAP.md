@@ -74,3 +74,6 @@
 - [x] Weekly Challenge: week-seeded floor 3-5, two stacked modifiers, Lv16 preset + Epic blade, weekly best on Records
 - [x] Result card image after each run (scene snapshot + stats); long-press to save, Share button where supported
 - [x] December seasonal look on Floor 1: snowfall + colored plaza lanterns (Settings toggle, auto in December)
+- [ ] Enemy variety pass: Husk shield-bearer variant that blocks frontal hits (flank or break guard)
+- [ ] Seren mastery: her skills rank up with SWITCH hits
+- [ ] Boss weak points: glowing core that takes double damage during recovery
