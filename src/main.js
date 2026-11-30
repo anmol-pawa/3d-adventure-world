@@ -189,6 +189,16 @@ class Game {
     };
     for (const k of ['calm', 'big', 'contrast']) tap($('opt-' + k), () => { this.settings[k] = !this.settings[k]; store.set(k, this.settings[k]); syncA11y(); });
     syncA11y();
+    // touch control size + opacity
+    const applyBtns = () => {
+      document.documentElement.style.setProperty('--btn-scale', store.get('btnSize', 1));
+      document.documentElement.style.setProperty('--btn-op', store.get('btnOp', 1));
+    };
+    for (const [id, key, def] of [['opt-btnsize', 'btnSize', 1], ['opt-btnop', 'btnOp', 1]]) {
+      const el = $(id); el.value = store.get(key, def);
+      el.addEventListener('input', () => { store.set(key, parseFloat(el.value)); applyBtns(); });
+    }
+    applyBtns();
     const syncFps = () => { $('opt-fps').textContent = this.fpsCap ? `${this.fpsCap} fps` : 'Auto (up to 120)'; };
     tap($('opt-fps'), () => { this.fpsCap = this.fpsCap === 0 ? 60 : this.fpsCap === 60 ? 30 : 0; store.set('fpsCap', this.fpsCap); syncFps(); });
     syncFps();

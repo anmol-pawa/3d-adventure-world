@@ -47,5 +47,5 @@
 - [x] Seren banter (boss, phase, beacon, low HP, revive, switch, gate) + Rising Arc from Floor 3
 - [ ] Game Center-style local leaderboard screen (daily + boss rush history)
 - [x] Elite affixes: Shielded (barrier halves dmg), Hasted, Vampiric; gold plates, 2× EXP/gold; 6% on floors 2-5, 25%+ from floor 6
-- [ ] Settings: button size/opacity sliders for touch controls
+- [x] Settings: touch button size + opacity sliders
 - [ ] Onboarding: interactive first-beacon tutorial with highlighted buttons
