@@ -66,4 +66,6 @@
 - [x] Gilded Mimic: ~1 in 6 chests fights back (2.2× brute HP, 3× EXP), double gold on kill, achievement
 - [x] Rest bonfire in the plaza (G / button): full heal for hero + Seren, saves, toggles day/night tint (saved)
 - [x] Night life: glowing mushroom clusters, fireflies, more Wisps after dark
-- [ ] Fishing spot by the shore (relaxing mini-game for gold/potions)
+- [x] Fishing dock on each floor shore (B / button): wait for the bite, strike in time; gold, potions, rare Ember Koi
+- [ ] Walkable dock deck (stand on the planks rather than the shallows)
+- [ ] Cooking at the bonfire: turn fish into a timed buff (attack/regen)

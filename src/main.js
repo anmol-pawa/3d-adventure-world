@@ -252,6 +252,7 @@ class Game {
     this.pendingBoonT = 0;
     this.tut = { step: store.get('tutorialDone', false) ? 99 : 0, t: 0 };
     this.world.altarCrystal.material.emissiveIntensity = 0.4;
+    this.fish = null;
     this.trial = null; this.boss = null; this.bossTriggered = false; this.lockTarget = null; this.slowmo = 0; this.cine = null; document.body.classList.remove('cine');
     this.canvas.classList.remove('slowmo');
     this.spawnTimer = 6;
@@ -1372,6 +1373,44 @@ class Game {
   }
   closeShop() { this.state = 'playing'; this.show(null); this.input.reset(); this.clock.getDelta(); }
 
+  // ---------- fishing: cast, wait for the bite, strike in time
+  updateFishing(dt) {
+    const d = this.world.dock; if (!d) return;
+    const p = this.player, near = Math.hypot(p.pos.x - d.x, p.pos.z - d.z) < 3.2 && !p.dead;
+    const F = this.fish;
+    $('btn-fish').hidden = !(near && !F);
+    if (near && !F && this.input.consume('fish')) {
+      this.fish = { t: 0, bite: 2 + Math.random() * 4, window: 0.75 };
+      d.bob.visible = true; this.audio.play('jump');
+      this.hint2('Wait for the bobber to dip… then strike (⚔ / J)!');
+      return;
+    }
+    if (!F) return;
+    F.t += dt;
+    d.bob.position.y = 0.05 + Math.sin(F.t * 3) * 0.04 - (F.t > F.bite && F.t < F.bite + F.window ? 0.25 : 0);
+    if (!near || Math.hypot(p.vel.x, p.vel.z) > 2) { this.endFish(); return; }
+    const biting = F.t > F.bite && F.t < F.bite + F.window;
+    if (biting && !F.alerted) { F.alerted = true; this.dmg.spawn(new THREE.Vector3(d.bob.position.x, 1.2, d.bob.position.z), '!', 'crit'); this.audio.play('ui'); this.vibrate(20); }
+    if (this.input.consume('attack')) {
+      p.attack = null;
+      if (biting) this.catchFish(); else { this.hint2(F.t < F.bite ? 'Too early. It got spooked.' : ''); this.endFish(); }
+      return;
+    }
+    if (F.t > F.bite + F.window) { this.hint2('It got away…'); this.endFish(); }
+  }
+  endFish() { this.fish = null; if (this.world.dock) this.world.dock.bob.visible = false; setTimeout(() => this.hint2(''), 1500); }
+  hint2(txt) { const h = $('hint'); h.innerHTML = txt; h.classList.toggle('show', !!txt); h.dataset.txt = txt; }
+  catchFish() {
+    const p = this.player, r = Math.random();
+    let msg;
+    if (r < 0.12) { p.ember = p.maxEmber; msg = 'Ember Koi! Nova meter filled'; this.unlock('koi'); }
+    else if (r < 0.32 && p.potions < 5) { p.potions++; msg = 'Fished up a Healing Draught'; }
+    else { const g = Math.round((30 + Math.random() * 90) * (1 + (this.floor - 1) * 0.3)); p.gold += g; msg = `Caught a fish · ${g} gold`; }
+    this.audio.play('pickup');
+    this.fx.emit(this.world.dock.bob.position.x, 0.4, this.world.dock.bob.position.z, { count: 30, color: 0xc0e8ff, speed: 4, up: 4, size: 0.35, life: 0.6, gravity: 9 });
+    this.banner('Catch!', msg, 1.8); this.endFish(); this.save('fish');
+  }
+
   rest() {
     const p = this.player;
     p.hp = p.maxHp; p.slowT = 0; p.rootT = 0;
@@ -1836,6 +1875,7 @@ class Game {
     for (const r of this.world.relics) if (!r.taken && Math.hypot(r.x - p.x, r.z - p.z) < 45) dot(r.x, r.z, 3.5, '#40e0ff');
     for (const u of this.world.updrafts) if (Math.hypot(u.x - p.x, u.z - p.z) < 60) { ctx.strokeStyle = 'rgba(255,200,120,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc((u.x - p.x) * k, (u.z - p.z) * k, 3.5, 0, Math.PI * 2); ctx.stroke(); }
     if (this.world.skyRelic && !this.world.skyRelic.taken && Math.hypot(this.world.skyRelic.x - p.x, this.world.skyRelic.z - p.z) < 60) dot(this.world.skyRelic.x, this.world.skyRelic.z, 4.5, '#ffd080');
+    if (this.world.dock && Math.hypot(this.world.dock.x - p.x, this.world.dock.z - p.z) < 60) { ctx.fillStyle = '#c0e8ff'; ctx.font = '10px sans-serif'; ctx.fillText('≈', (this.world.dock.x - p.x) * k - 3, (this.world.dock.z - p.z) * k + 3); }
     for (const c of this.world.chests) if (!c.opened && Math.hypot(c.x - p.x, c.z - p.z) < 50) { ctx.fillStyle = '#e0b050'; ctx.fillRect((c.x - p.x) * k - 3, (c.z - p.z) * k - 2.5, 6, 5); }
     for (const t of this.world.tablets) if (Math.hypot(t.x - p.x, t.z - p.z) < 40) dot(t.x, t.z, 3, '#b0a0ff');
     if (this.quest?.kind === 'fetch' && !this.quest.have) dot(this.quest.x, this.quest.z, 4, '#60ff9a');
@@ -1943,6 +1983,7 @@ class Game {
       this.ally.update(sdt);
       if (this.input.consume('potion')) this.drinkPotion();
       if (this.input.consume('lock')) this.toggleLock();
+      this.updateFishing(sdt);
       const bf = this.world.bonfire, nearB = bf && Math.hypot(this.player.pos.x - bf.x, this.player.pos.z - bf.z) < 3 && !this.player.dead && this.safeZone;
       $('btn-rest').hidden = !nearB;
       if (nearB && this.input.consume('rest')) this.rest();

@@ -260,7 +260,7 @@ export class Player {
       this.vel.set(0, -32, 0); this.invuln = Math.max(this.invuln, 1);
       game.audio.play('swing3');
     }
-    if (input.consume('attack') && !this.novaT && !this.plunge) {
+    if (!game.fish && input.consume('attack') && !this.novaT && !this.plunge) {
       if (!this.attack && this.dashT <= 0) this.startSwing(this.comboWindow > 0 ? (this.comboIdx + 1) % 3 : 0, game);
       else if (this.attack) this.queued = true;
     }

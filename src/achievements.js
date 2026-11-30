@@ -18,5 +18,6 @@ export const ACHIEVEMENTS = [
   { id: 'chain10', name: 'Unbroken Chain', desc: 'Land 10 Skill Chains.' },
   { id: 'sky', name: 'Skyborne', desc: 'Glide up to a Sky Relic.' },
   { id: 'mimic', name: 'Not a Chest', desc: 'Meet a Gilded Mimic.' },
+  { id: 'koi', name: 'Lucky Line', desc: 'Catch an Ember Koi.' },
   { id: 'lv20', name: 'Veteran', desc: 'Reach Lv 20.' },
 ];

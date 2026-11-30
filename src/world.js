@@ -51,6 +51,7 @@ export class World {
     this.buildUpdrafts();
     this.buildChests();
     this.buildNightLife();
+    this.buildDock();
     this.restoreTarget = 0; this.restore = 0;
     this.palettes = this.theme.palettes;
     this.applyPalette(0);
@@ -161,6 +162,30 @@ export class World {
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
     this.fireflies = new THREE.Points(fg, new THREE.PointsMaterial({ map: this.motes.material.map, color: 0xd8ff70, size: 0.28, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.fireflies.frustumCulled = false; this.root.add(this.fireflies);
+  }
+
+  // a little dock on the shore for fishing
+  buildDock() {
+    const rand = this.rand;
+    for (let tries = 0; tries < 200; tries++) {
+      const a = rand() * Math.PI * 2;
+      let shore = null;
+      for (let r = 60; r < ISLAND_R; r += 1.5) { const x = Math.cos(a) * r, z = Math.sin(a) * r; if (this.height(x, z) < 0.6) { shore = { x, z, r }; break; } }
+      if (!shore || this.sites.some((b) => Math.hypot(b.x - shore.x, b.z - shore.z) < 25)) continue;
+      const land = { x: Math.cos(a) * (shore.r - 3), z: Math.sin(a) * (shore.r - 3) };
+      if (this.height(land.x, land.z) < 0.8) continue;
+      const wood = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, flatShading: true });
+      const g = new THREE.Group();
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.15, 6), wood); deck.position.set(0, 0.9, 2.5); deck.castShadow = true; deck.receiveShadow = true; g.add(deck);
+      for (const sx of [-0.8, 0.8]) for (const sz of [0.5, 2.5, 4.8]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.4, 5), wood); post.position.set(sx, 0, sz); g.add(post); }
+      g.position.set(land.x, Math.max(0, this.height(land.x, land.z)) - 0.2, land.z); g.rotation.y = Math.atan2(Math.cos(a), Math.sin(a));
+      this.root.add(g);
+      const end = { x: land.x + Math.cos(a) * 4.8, z: land.z + Math.sin(a) * 4.8 };
+      const bob = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff3030, emissive: 0x401010 }));
+      bob.position.set(land.x + Math.cos(a) * 9, 0.05, land.z + Math.sin(a) * 9); bob.visible = false; this.root.add(bob);
+      this.dock = { x: land.x + Math.cos(a) * 2.5, z: land.z + Math.sin(a) * 2.5, deckY: g.position.y + 0.98, end, bob, a };
+      return;
+    }
   }
 
   buildChests() {

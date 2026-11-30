@@ -31,7 +31,7 @@ export class Input {
       btn.addEventListener('mouseleave', up);
     });
 
-    const keymap = { KeyG: 'rest', KeyT: 'lock', KeyH: 'potion', KeyF: 'trade', KeyU: 'skill1', KeyI: 'skill2', Tab: 'menu', Space: 'jump', KeyJ: 'attack', KeyK: 'dash', ShiftLeft: 'dash', KeyL: 'nova', KeyE: 'nova', Escape: 'pause', KeyP: 'pause' };
+    const keymap = { KeyB: 'fish', KeyG: 'rest', KeyT: 'lock', KeyH: 'potion', KeyF: 'trade', KeyU: 'skill1', KeyI: 'skill2', Tab: 'menu', Space: 'jump', KeyJ: 'attack', KeyK: 'dash', ShiftLeft: 'dash', KeyL: 'nova', KeyE: 'nova', Escape: 'pause', KeyP: 'pause' };
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       this.keys.add(e.code);
