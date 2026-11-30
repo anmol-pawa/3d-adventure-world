@@ -71,7 +71,17 @@ results.saveLoad = { before, after, match: before.lv === after.lv && before.boon
 await G(() => { const g = window.__game; g.world.beacons.forEach((b, i) => g.world.lightBeacon(i)); g.player.pos.set(0, 5, 14); g.player.hp = 9999; g.player.maxHp = 9999; });
 await page.waitForFunction(() => window.__game.boss && window.__game.boss.state !== 'spawn', null, { timeout: 60000 });
 await shot('06-boss');
+await G(() => { const g = window.__game, b = g.boss; b.hp = b.maxHp * 0.5; });
+await page.waitForTimeout(200); await shot('06b-bossbar');
 await G(() => { const g = window.__game, b = g.boss; b.takeHit(b.hp + 1, { x: 0, z: 1 }, 0); });
+await page.waitForFunction(() => !!window.__game.gate, null, { timeout: 60000 });
+await G(() => { const g = window.__game; g.player.pos.set(6, g.world.height(6, 6), 6); });
+await page.waitForTimeout(800); await shot('06c-gate');
+// gate persists across save/reload
+await page.reload(); await ready(); await click('#btn-continue'); await page.waitForTimeout(500);
+results.gateAfterReload = await G(() => ({ cleared: window.__game.cleared, gate: !!window.__game.gate, boss: !!window.__game.boss }));
+await page.waitForTimeout(1200);
+await G(() => { const g = window.__game; g.player.pos.set(0, g.world.altarY, 0.5); });
 await page.waitForFunction(() => window.__game.state === 'victory', null, { timeout: 60000 });
 await page.waitForTimeout(300); await shot('07-victory');
 await click('#btn-again'); await page.waitForTimeout(1500); await shot('08-floor2');

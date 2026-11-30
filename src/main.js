@@ -202,7 +202,9 @@ class Game {
     this.combo = 0; this.comboT = 0; this.floorTime = 0;
     this.camYaw = this.player.yaw + Math.PI; this.camPitch = 0.38;
     this.camTarget.copy(this.player.pos);
-    this.gameOverT = 0; this.victoryT = 0;
+    this.gameOverT = 0; this.gateT = 0; this.cleared = false;
+    if (this.gate) { this.scene.remove(this.gate.g); this.gate.g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); this.gate = null; }
+    this.world.altarCrystal.visible = true;
     this.updateHUD(true);
   }
 
@@ -233,6 +235,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
+      cleared: !!this.cleared,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -255,6 +258,7 @@ class Game {
       p.pos.y = this.world.height(p.pos.x, p.pos.z);
     }
     p.yaw = d.yaw ?? Math.PI;
+    if (d.cleared) this.openGate(false);
     this.score = d.score || 0; this.kills = d.kills || 0; this.maxCombo = d.maxCombo || 0; this.runTime = d.runTime || 0; this.floorTime = d.floorTime || 1;
     this.camYaw = p.yaw + Math.PI; this.camTarget.copy(p.pos);
   }
@@ -761,10 +765,54 @@ class Game {
     this.gainExp(e.exp);
     if (e.cfg.boss) {
       this.hitstop = 0.4;
-      this.victoryT = 3.2;
+      this.gateT = 2.5;
       this.banner(`${e.name} falls`, `Floor ${this.floor} cleared`, 3.2);
       this.audio.play('victory');
       for (const o of this.enemies) if (!o.dead && o !== e) o.die();
+    }
+  }
+
+  // ---------- floor gate (appears after the floor boss falls)
+  openGate(announce) {
+    this.cleared = true; this.bossTriggered = true;
+    this.world.altarCrystal.visible = false;
+    const g = new THREE.Group();
+    const stone = new THREE.MeshStandardMaterial({ color: 0xd8cce0, flatShading: true, roughness: 0.6 });
+    for (const sx of [-1, 1]) { const pil = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6, 0.9), stone); pil.position.set(sx * 2.4, 3, 0); pil.castShadow = true; g.add(pil); }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.9, 1.1), stone); top.position.y = 6.3; top.castShadow = true; g.add(top);
+    const uniforms = { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x80d0ff) } };
+    const portal = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 5.8), new THREE.ShaderMaterial({
+      uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec2 vUv;
+        void main(){ vec2 p = (vUv - 0.5) * vec2(1.0, 1.5); float r = length(p); float a = atan(p.y, p.x);
+          float swirl = sin(a * 5.0 + r * 18.0 - uTime * 4.0) * 0.5 + 0.5;
+          float edge = smoothstep(0.75, 0.2, r);
+          vec3 c = mix(uColor, vec3(1.0), smoothstep(0.25, 0.0, r)) * (0.6 + swirl * 0.8);
+          gl_FragColor = vec4(c * 1.6, edge * (0.55 + swirl * 0.45)); }`,
+    }));
+    portal.position.y = 3; g.add(portal);
+    const y = this.world.altarY - 0.2;
+    g.position.set(0, y, 0);
+    this.scene.add(g);
+    this.gate = { g, uniforms, t: 0 };
+    if (announce) {
+      this.banner(`Floor ${this.floor + 1} gate opened`, 'Step through the gate at the altar to ascend', 3);
+      this.audio.play('beacon');
+      this.save('cleared');
+    }
+  }
+
+  updateGate(dt) {
+    const G = this.gate; G.t += dt; G.uniforms.uTime.value = G.t;
+    // face the player so the swirl always reads
+    G.g.rotation.y = Math.atan2(this.player.pos.x, this.player.pos.z);
+    if (Math.random() < dt * 30) this.fx.emit((Math.random() - 0.5) * 3.5, G.g.position.y + Math.random() * 6, (Math.random() - 0.5) * 3.5, { count: 1, color: 0x80d0ff, speed: 0.5, up: 1, size: 0.4, life: 0.8, gravity: -1 });
+    const p = this.player.pos;
+    if (G.t > 1 && Math.hypot(p.x, p.z) < 1.6 && !this.player.dead) {
+      this.audio.play('victory'); this.shake(0.6);
+      this.fx.emit(p.x, p.y + 1, p.z, { count: 150, color: 0x80d0ff, speed: 10, up: 6, size: 0.6, life: 1.2, gravity: 2 });
+      this.endRun(true);
     }
   }
 
@@ -878,6 +926,7 @@ class Game {
 
   objective() {
     if (this.boss && !this.boss.dead) return { pos: this.boss.pos, label: 'Boss', text: `Defeat ${this.boss.name}` };
+    if (this.cleared) return { pos: new THREE.Vector3(0, this.world.altarY + 3, 0), label: 'Gate', text: `Step through the gate to Floor ${this.floor + 1}` };
     if (this.tier === 3) return { pos: new THREE.Vector3(0, this.world.altarY, 0), label: 'Altar', text: 'Return to the Altar' };
     if (this.trial) { const b = this.world.beacons[this.trial.i]; return { pos: new THREE.Vector3(b.x, b.y + 6, b.z), label: '', text: `Defend the flame — wave ${Math.min(this.trial.wave + 1, 3)}/3` }; }
     let best = null, bd = Infinity;
@@ -1071,7 +1120,13 @@ class Game {
     }
     const boss = this.boss && !this.boss.dead && this.boss.state !== 'spawn' ? this.boss : null;
     $('bossbar').classList.toggle('show', !!boss);
-    if (boss) $('boss-fill').style.width = (boss.hp / boss.maxHp) * 100 + '%';
+    if (boss) {
+      // three stacked bars: show the current segment and how many remain (×3, ×2, ×1)
+      const seg = boss.maxHp / 3, n = Math.max(1, Math.ceil(boss.hp / seg)), within = (boss.hp - (n - 1) * seg) / seg;
+      $('boss-fill').style.width = Math.max(0, within) * 100 + '%';
+      $('bossbar').dataset.seg = n;
+      $('boss-mult').textContent = '×' + n;
+    }
   }
 
   updateWaypoint() {
@@ -1135,7 +1190,8 @@ class Game {
       for (const e of this.enemies) if (!e.dead && e.pos.distanceTo(this.player.pos) < 25) threat += e.cfg.boss ? 1 : 0.25;
       this.audio.combat = damp(this.audio.combat, clamp(threat, 0, 1), 1, dt);
       if (this.gameOverT > 0) { this.gameOverT -= dt; if (this.gameOverT <= 0) this.endRun(false); }
-      if (this.victoryT > 0) { this.victoryT -= dt; if (this.victoryT <= 0) this.endRun(true); }
+      if (this.gateT > 0) { this.gateT -= dt; if (this.gateT <= 0) this.openGate(true); }
+      if (this.gate) this.updateGate(dt);
     } else if (this.state === 'title') {
       // slow cinematic orbit on the title screen
       this.camYaw += dt * 0.08;

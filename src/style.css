@@ -240,3 +240,11 @@ body.lefty #btn-nova svg { transform: scaleX(-1) rotate(-90deg); }
 .screen .g-act button { min-width: 0; padding: 5px 12px; font-size: 11px; }
 .empty-note { font-size: 12px; opacity: .7; margin: 0; }
 .sk-mastery { color: #ffd27a; font-size: 12px; letter-spacing: 1px; white-space: nowrap; }
+
+/* stacked boss bars: the layer under the current bar previews the next color */
+#bossbar { position: absolute; }
+#bossbar .bar { background: rgba(0,0,0,.5); }
+#bossbar[data-seg="3"] .bar { background: #6a1a3a; } #bossbar[data-seg="3"] #boss-fill { background: linear-gradient(90deg, #7a40ff, #c070ff); }
+#bossbar[data-seg="2"] .bar { background: #5a1010; } #bossbar[data-seg="2"] #boss-fill { background: linear-gradient(90deg, #c02060, #ff5a8a); }
+#bossbar[data-seg="1"] #boss-fill { background: linear-gradient(90deg, #a02020, #ff5a2a); }
+#boss-mult { position: absolute; right: -34px; bottom: -4px; font-size: 15px; font-style: italic; color: #ffd27a; text-shadow: 0 0 8px #f40; }
