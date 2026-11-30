@@ -44,4 +44,4 @@
 - [x] Bestiary in Records: kills per enemy type, lore + tip, hidden until met
 - [ ] Boss Rush mode (unlocked after Floor 5): fight all floor bosses back to back
 - [x] Frame-rate option: Auto (up to 120) / 60 / 30 (needs on-device check)
-- [ ] Seren banter lines (floor arrival, low HP, boss phase) and a Seren-specific Sword Skill
+- [x] Seren banter (boss, phase, beacon, low HP, revive, switch, gate) + Rising Arc from Floor 3

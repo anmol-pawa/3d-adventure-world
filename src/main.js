@@ -666,7 +666,7 @@ class Game {
       const isSwitch = this.ally.alive && partnerHit !== undefined && now - partnerHit < 1.5;
       if (player.isAlly) e.lastAllyHit = now; else e.lastHeroHit = now;
       const dmg = Math.round(s.dmg * player.atkMul * (isCrit ? 1.8 : 1) * (isSwitch ? 1.5 : 1) * (0.9 + Math.random() * 0.2));
-      if (isSwitch) this.ach.switches++;
+      if (isSwitch) { this.ach.switches++; if (player.isAlly) this.ally.say('switchHit'); }
       if (isSwitch && now - (this.lastSwitchFx || 0) > 1.2) { this.lastSwitchFx = now; this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 2.4 * e.cfg.scale, e.pos.z), 'SWITCH!', 'switch'); this.audio.play('crit'); }
       const dir = new THREE.Vector3(dx, 0, dz).normalize();
       const killed = e.takeHit(dmg, dir, s.kb);
@@ -1224,6 +1224,7 @@ class Game {
     this.gate = { g, uniforms, t: 0 };
     if (announce) {
       this.banner(`Floor ${this.floor + 1} gate opened`, 'Step through the gate at the altar to ascend', 3);
+      this.ally.say('gate', true);
       this.audio.play('beacon');
       this.save('cleared');
     }
@@ -1251,7 +1252,7 @@ class Game {
     }
     if (b.phase === 1 && b.hp < b.maxHp * 0.5) {
       b.phase = 2; b.cfg.speed *= 1.25;
-      this.banner('The Warden is enraged', '', 2); this.audio.play('roar'); this.shake(1.2);
+      this.banner(`${b.name} is enraged`, '', 2); this.ally.say('phase', true); this.audio.play('roar'); this.shake(1.2);
       b.beginAttack('summon');
     }
   }
@@ -1295,6 +1296,7 @@ class Game {
         if (t.wave >= t.waves) {
           this.world.lightBeacon(t.i);
           this.unlock('beacon');
+          this.ally.say('beacon', true);
           this.audio.play('beacon'); this.shake(0.8);
           this.fx.emit(b.x, b.y + 7, b.z, { count: 200, color: 0xffa040, speed: 12, up: 8, size: 0.7, life: 1.6, gravity: 5 });
           this.shockwaves.spawn(b.x, b.y, b.z, { color: 0xffa040, maxR: 16, life: 0.9 });
@@ -1326,6 +1328,7 @@ class Game {
       this.bossTriggered = true;
       this.world.altarCrystal.material.emissiveIntensity = 5;
       this.boss = this.spawnEnemy('warden', 0, -2, { tier: 0 });
+      this.ally.say('boss', true);
       this.banner(`${this.boss.name} rises`, `Floor ${this.floor} Boss · jump over its shockwaves!`, 3);
       document.querySelector('#bossbar .name').textContent = `${this.boss.name} · Lv ${this.boss.level}`;
       this.shake(1);

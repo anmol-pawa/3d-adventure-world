@@ -4,6 +4,17 @@ import { Player } from './player.js';
 
 export const ALLY_NAME = 'Seren';
 
+const LINES = {
+  boss: ['That\u2019s a big one. Hit it when I do and we\u2019ll switch!', 'Stay light on your feet. Those rings hurt.', 'Here it comes. Together!'],
+  phase: ['It\u2019s getting angry. Good, that means it\u2019s hurting.', 'Careful, it\u2019s changing!'],
+  beacon: ['The flame\u2019s back! Nice work.', 'One more light against the dark.', 'Can you feel it? The island\u2019s breathing again.'],
+  heroLow: ['Hang on, I\u2019m coming!', 'Drink something, I\u2019ll hold them off!', 'Don\u2019t you dare fall on me!'],
+  selfLow: ['Cover me for a second!', 'I\u2019m hurt. Watch my back!'],
+  back: ['Back in the fight.', 'Miss me?', 'That stung. My turn.'],
+  switchHit: ['Switch!', 'Now!', 'Your opening!'],
+  gate: ['The gate\u2019s open. Onward and upward.', 'Another floor. I\u2019m right behind you.'],
+};
+
 class AIInput {
   constructor() { this.move = { x: 0, y: 0 }; this.pressed = new Set(); }
   consume(a) { if (this.pressed.has(a)) { this.pressed.delete(a); return true; } return false; }
@@ -44,6 +55,7 @@ export class Companion {
     b.pos.set(pos.x + 2.5, 0, pos.z + 2); b.pos.y = g.world.height(b.pos.x, b.pos.z);
     b.vel.set(0, 0, 0); b.dead = false; b.attack = null; b.skill = null; b.postDelay = 0;
     this.scale();
+    b.skillSlots = g.floor >= 3 ? ['sweep', 'arc'] : ['sweep', null];
     b.hp = b.maxHp; b.root.visible = true;
   }
 
@@ -58,6 +70,18 @@ export class Companion {
 
   get alive() { return this.active && !this.body.dead; }
 
+  // short speech bubble lines, rate-limited so she doesn't chatter
+  say(kind, force = false) {
+    if (!this.active) return;
+    const now = performance.now();
+    if (!force && now - (this.lastSay || 0) < 9000) return;
+    const pool = LINES[kind]; if (!pool) return;
+    this.lastSay = now;
+    const el = document.getElementById('ally-say');
+    el.textContent = pool[Math.floor(Math.random() * pool.length)];
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+
   update(dt) {
     if (!this.active) return;
     const g = this.game, b = this.body, hero = g.player;
@@ -66,10 +90,12 @@ export class Companion {
       if (this.reviveT <= 0) {
         this.spawnNear(hero.pos); b.hp = Math.round(b.maxHp * 0.5); b.invuln = 2;
         g.fx.emit(b.pos.x, b.pos.y + 1, b.pos.z, { count: 60, color: 0x60f0ff, speed: 5, up: 5, size: 0.5, life: 1, gravity: -1 });
-        g.banner(`${ALLY_NAME} is back`, '', 1.4);
+        this.say('back', true);
       }
       return;
     }
+    if (b.hp < b.maxHp * 0.3) this.say('selfLow');
+    if (hero.hp < hero.maxHp * 0.3 && !hero.dead) this.say('heroLow');
     // teleport back if left far behind (e.g. after a long run)
     if (b.pos.distanceTo(hero.pos) > 45) this.spawnNear(hero.pos);
 
@@ -96,6 +122,7 @@ export class Companion {
         if (!b.attack && Math.random() < dt * 6) inp.pressed.add('attack');
         else if (b.attack) inp.pressed.add('attack');
         if (Math.random() < dt * 0.6) inp.pressed.add('skill1');
+        else if (Math.random() < dt * 0.4) inp.pressed.add('skill2');
       }
       // dodge telegraphed attacks
       if (e.state === 'windup' && d < e.attackRadius() + 1 && Math.random() < dt * 4) {
