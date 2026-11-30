@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import { damp, angleDamp, clamp } from './noise.js';
 
-const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling' };
-const BASE_LV = { husk: 1, brute: 4, wisp: 2, shard: 2, warden: 6 };
+const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling', rime: 'Rime Stalker', thorn: 'Thornling', imp: 'Cinder Imp', star: 'Star Wisp' };
+// floor specials reuse a base rig
+const MODEL = { rime: 'husk', imp: 'husk', thorn: 'shard', star: 'wisp' };
+const BASE_LV = { husk: 1, brute: 4, wisp: 2, shard: 2, warden: 6, rime: 3, thorn: 3, imp: 3, star: 3 };
 export const BOSS_NAMES = ['The Warden', 'Rimebound Sentinel', 'Thornmother', 'Cinder Tyrant', 'Astral Colossus'];
-export const EXP = { husk: 20, brute: 60, wisp: 26, shard: 18, warden: 600 };
+export const EXP = { husk: 20, brute: 60, wisp: 26, shard: 18, warden: 600, rime: 32, thorn: 30, imp: 28, star: 34 };
 
 const TYPES = {
   husk:   { hp: 45,  speed: 3.6, radius: 0.55, scale: 1.0, dmg: 10, range: 1.7, windup: 0.55, cooldown: 1.2, score: 100, ember: 6, color: 0x8a3aff },
   brute:  { hp: 160, speed: 2.4, radius: 1.0,  scale: 1.75, dmg: 22, range: 2.9, windup: 0.95, cooldown: 2.0, score: 300, ember: 14, color: 0xff3a6a },
+  rime:   { hp: 55,  speed: 5.4, radius: 0.55, scale: 1.0, dmg: 12, range: 1.8, windup: 0.4, cooldown: 1.0, score: 160, ember: 7, color: 0x80d8ff, onHit: 'slow' },
+  imp:    { hp: 40,  speed: 5.0, radius: 0.45, scale: 0.75, dmg: 9, range: 1.6, windup: 0.4, cooldown: 0.9, score: 150, ember: 6, color: 0xff6020, trail: true },
+  thorn:  { hp: 60,  speed: 0, radius: 0.6, scale: 1.1, dmg: 16, range: 14, windup: 0.95, cooldown: 2.4, score: 170, ember: 8, color: 0x70ff60, spikes: true },
+  star:   { hp: 38,  speed: 4.4, radius: 0.5, scale: 0.9, dmg: 14, range: 13, windup: 0.6, cooldown: 1.8, score: 180, ember: 8, color: 0xd090ff, ranged: true, blink: true },
   shard:  { hp: 22,  speed: 6.2, radius: 0.45, scale: 0.8, dmg: 20, range: 2.0, windup: 0.6, cooldown: 1, score: 120, ember: 4, color: 0xffc030, explode: true },
   wisp:   { hp: 32,  speed: 4.2, radius: 0.5,  scale: 0.9, dmg: 12, range: 13,  windup: 0.7, cooldown: 2.2, score: 150, ember: 8, color: 0x3ad0ff, ranged: true },
   warden: { hp: 2200, speed: 3.0, radius: 2.2, scale: 3.2, dmg: 28, range: 4.5, windup: 1.0, cooldown: 1.4, score: 5000, ember: 0, color: 0xff5a2a, boss: true },
@@ -27,7 +33,8 @@ function mats(color) {
   return shared[key];
 }
 
-function buildModel(type, cfg) {
+function buildModel(realType, cfg) {
+  const type = MODEL[realType] || realType;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   // per-instance body material so we can flash it on hit
   const m = mats(cfg.color);
@@ -123,6 +130,7 @@ export class Enemy {
     this.trial = !!opts.trial;
     this.phase = 1; this.attackKind = null; this.strafe = Math.random() < 0.5 ? 1 : -1;
     this.m = buildModel(type, cfg);
+    this.model = MODEL[type] || type;
     game.scene.add(this.m.root);
     game.scene.add(this.m.tele);
     this.m.root.position.copy(this.pos);
@@ -202,7 +210,27 @@ export class Enemy {
       case 'chase': {
         if (player.dead) { speed = 0; break; }
         this.yaw = angleDamp(this.yaw, targetYaw, cfg.boss ? 3 : 7, dt);
-        if (cfg.ranged) {
+        if (cfg.spikes) {
+          // Thornling: burrows toward the target, surfaces and erupts spikes under them
+          this.burrowT = (this.burrowT || 0) - dt;
+          if (dist > 11 && this.burrowT <= 0) {
+            this.burrowT = 3;
+            const a = Math.random() * Math.PI * 2;
+            g.fx.emit(this.pos.x, this.pos.y + 0.3, this.pos.z, { count: 20, color: 0x6a4a2a, speed: 4, up: 3, size: 0.5, life: 0.6, gravity: 8 });
+            this.pos.x = player.pos.x + Math.cos(a) * 7; this.pos.z = player.pos.z + Math.sin(a) * 7;
+            g.fx.emit(this.pos.x, g.world.height(this.pos.x, this.pos.z) + 0.3, this.pos.z, { count: 20, color: 0x6a4a2a, speed: 4, up: 3, size: 0.5, life: 0.6, gravity: 8 });
+          }
+          if (this.cd <= 0 && dist < cfg.range) { this.spikePos = player.pos.clone(); this.beginAttack('spikes'); }
+        } else if (cfg.ranged) {
+          if (cfg.blink && dist < 4.5 && !(this.blinkCd > 0)) {
+            // Star Wisp: blink away when cornered
+            this.blinkCd = 4;
+            g.fx.emit(this.pos.x, this.pos.y + 2, this.pos.z, { count: 30, color: cfg.color, speed: 6, size: 0.4, life: 0.5, gravity: 0 });
+            const a = Math.atan2(-toP.z, -toP.x) + (Math.random() - 0.5);
+            this.pos.x += Math.cos(a) * 10; this.pos.z += Math.sin(a) * 10;
+            g.fx.emit(this.pos.x, this.pos.y + 2, this.pos.z, { count: 30, color: cfg.color, speed: 6, size: 0.4, life: 0.5, gravity: 0 });
+          }
+          this.blinkCd = Math.max(0, (this.blinkCd || 0) - dt);
           // keep preferred distance, strafe, shoot
           const pref = 9;
           const f = dist > pref + 2 ? 1 : dist < pref - 3 ? -1 : 0;
@@ -224,6 +252,10 @@ export class Enemy {
           }
         } else {
           speed = dist > cfg.range * 0.8 ? cfg.speed : 0;
+          if (cfg.trail && speed > 0) {
+            this.trailT = (this.trailT || 0) - dt;
+            if (this.trailT <= 0) { this.trailT = 0.35; g.spawnFirePatch(this.pos.x, this.pos.z); }
+          }
           // light flanking: approach at an angle depending on index
           if (dist < cfg.range + 0.4 && this.cd <= 0) this.beginAttack(cfg.explode ? 'explode' : 'melee');
         }
@@ -236,7 +268,8 @@ export class Enemy {
         tele.material.opacity = 0.2 + k * 0.5;
         const tr = this.attackRadius();
         tele.scale.setScalar(tr * (0.3 + 0.7 * k));
-        tele.position.set(this.pos.x + Math.sin(this.yaw) * this.teleOffset(), this.pos.y + 0.1, this.pos.z + Math.cos(this.yaw) * this.teleOffset());
+        if (this.attackKind === 'spikes') tele.position.set(this.spikePos.x, g.world.height(this.spikePos.x, this.spikePos.z) + 0.1, this.spikePos.z);
+        else tele.position.set(this.pos.x + Math.sin(this.yaw) * this.teleOffset(), this.pos.y + 0.1, this.pos.z + Math.cos(this.yaw) * this.teleOffset());
         if (this.t >= this.windupDur) { this.executeAttack(dist, toP); }
         break;
       }
@@ -279,6 +312,7 @@ export class Enemy {
     if (k === 'melee') return this.cfg.range * (this.type === 'brute' ? 1.1 : 1);
     if (k === 'charge') return 2.5;
     if (k === 'explode') return 3.2;
+    if (k === 'spikes') return 2.3;
     if (k === 'meteor') return 3;
     return 1.5;
   }
@@ -305,7 +339,10 @@ export class Enemy {
         const d = Math.hypot(T.pos.x - hx, T.pos.z - hz);
         this.vel.x += f.x * 6; this.vel.z += f.z * 6;
         if (this.type === 'brute') { g.shake(0.5); g.audio.play('slam'); g.shockwaves.spawn(hx, p.y, hz, { color: cfg.color, maxR: this.attackRadius(), life: 0.35 }); g.fx.ring(hx, p.y + 0.2, hz, { color: cfg.color, count: 24, speed: 8 }); }
-        if (d < this.attackRadius() + T.radius) g.hurtEntity(T, cfg.dmg, p, this.type === 'brute' ? 14 : 7);
+        if (d < this.attackRadius() + T.radius) {
+          g.hurtEntity(T, cfg.dmg, p, this.type === 'brute' ? 14 : 7);
+          if (cfg.onHit === 'slow' && T === g.player) g.applyStatus('slow', 2.5);
+        }
         break;
       }
       case 'shoot': {
@@ -342,6 +379,18 @@ export class Enemy {
       case 'charge':
         this.state = 'charging'; this.t = 0; this.chargeHit = false; g.audio.play('roar');
         break;
+      case 'spikes': {
+        const sp = this.spikePos, y = g.world.height(sp.x, sp.z);
+        g.audio.play('slam'); g.shake(0.3);
+        g.spawnSpikes(sp.x, y, sp.z, cfg.color);
+        for (const T of g.combatants()) {
+          if (Math.hypot(T.pos.x - sp.x, T.pos.z - sp.z) < 2.3 + T.radius && T.pos.y - y < 1) {
+            g.hurtEntity(T, cfg.dmg, sp, 4);
+            if (T === g.player) g.applyStatus('root', 1.1);
+          }
+        }
+        break;
+      }
       case 'explode': {
         g.explosion(p.x, p.y, p.z, this.attackRadius(), cfg.dmg, cfg.color, this);
         this.die();
@@ -376,13 +425,13 @@ export class Enemy {
     const walk = Math.sin(tt * (5 + sp)) * clamp(sp / 3, 0, 1);
     const wind = this.state === 'windup' ? clamp(this.t / this.windupDur, 0, 1) : 0;
 
-    if (this.type === 'shard') {
+    if (this.model === 'shard') {
       m.core.rotation.y += dt * (4 + wind * 30);
       m.body.rotation.y += dt * (3 + wind * 25);
       m.body.position.y = Math.abs(Math.sin(tt * 12)) * 0.25;
       const s = 1 + wind * 0.5; m.body.scale.setScalar(s);
       m.glowMat.emissiveIntensity = 3 + wind * 10 * (Math.sin(tt * 40) > 0 ? 1 : 0.3);
-    } else if (this.type === 'wisp') {
+    } else if (this.model === 'wisp') {
       m.body.position.y = 2.2 + Math.sin(tt * 2) * 0.3;
       m.ring.rotation.y += dt * (2 + wind * 10);
       m.core.rotation.x += dt; m.core.rotation.y += dt * 1.3;

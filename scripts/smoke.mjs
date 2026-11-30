@@ -118,6 +118,11 @@ results.floor2 = await G(() => ({ floor: window.__game.floor, theme: window.__ga
 await G(() => { const g = window.__game, a = g.ally.body.pos; g.player.invuln = 999; g.allyTest = g.spawnEnemy('husk', a.x + 2, a.z + 2); });
 await page.waitForFunction(() => { const e = window.__game.allyTest; return e.dead || e.hp < e.maxHp; }, null, { timeout: 60000 });
 await shot('08b-ally');
+await G(() => { const g = window.__game, p = g.player.pos; g.player.invuln = 0; g.player.hp = g.player.maxHp = 99999; ['rime', 'imp', 'thorn', 'star'].forEach((t, i) => g.spawnEnemy(t, p.x + 6 * Math.cos(i * 1.6), p.z + 6 * Math.sin(i * 1.6), { noSpecial: true })); });
+await page.waitForFunction(() => window.__game.enemies.filter((e) => ['rime', 'imp', 'thorn', 'star'].includes(e.type)).every((e) => e.state !== 'spawn'), null, { timeout: 60000 });
+await page.waitForTimeout(6000);
+await shot('08c-specials');
+results.specials = await G(() => { const g = window.__game; return { types: g.enemies.filter((e) => !e.dead).map((e) => e.type).join(','), props: g.props.length, hurt: g.player.hp < g.player.maxHp, slow: g.player.slowT > 0 || g.player.rootT > 0 }; });
 results.allyFights = await G(() => ({ enemyHp: window.__game.allyTest.hp, max: window.__game.allyTest.maxHp }));
 await page.reload(); await ready();
 await click('#btn-continue'); await page.waitForTimeout(500);

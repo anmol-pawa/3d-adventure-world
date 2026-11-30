@@ -169,7 +169,7 @@ export class Player {
     this.pos.set(0, 6, 7); this.vel.set(0, 0, 0); this.yaw = Math.PI;
     this.hp = this.maxHp; this.ember = 0; this.attack = null; this.dashT = 0; this.dashCd = 0;
     this.invuln = 0; this.dead = false; this.novaT = 0; this.comboIdx = 0;
-    this.skill = null; this.postDelay = 0;
+    this.skill = null; this.postDelay = 0; this.slowT = 0; this.rootT = 0;
     this.root.visible = true;
   }
 
@@ -181,6 +181,7 @@ export class Player {
     this.comboWindow = Math.max(0, this.comboWindow - dt);
     this.lastHurt += dt;
     this.postDelay = Math.max(0, this.postDelay - dt);
+    this.slowT = Math.max(0, (this.slowT || 0) - dt); this.rootT = Math.max(0, (this.rootT || 0) - dt);
     for (const k in this.skillCd) this.skillCd[k] = Math.max(0, this.skillCd[k] - dt);
     if (this.dead) { this.updateTrail(false); return; }
     if (this.skill || this.postDelay > 0) { this.updateSkill(dt, game); return; }
@@ -194,7 +195,7 @@ export class Player {
     if (mag > 0.05) wish.normalize();
 
     // --- actions
-    if (input.consume('dash') && this.dashCd <= 0 && !this.novaT) {
+    if (input.consume('dash') && this.dashCd <= 0 && !this.novaT && !(this.rootT > 0)) {
       this.dashT = 0.2; this.dashCd = 0.75 * this.dashCdMul; this.invuln = Math.max(this.invuln, 0.3);
       this.dashDir.copy(mag > 0.1 ? wish : this.forward());
       this.yaw = Math.atan2(this.dashDir.x, this.dashDir.z);
@@ -224,6 +225,8 @@ export class Player {
     if (inWater) speed *= 0.6;
     if (this.attack) speed *= 0.25;
     if (this.novaT) speed = 0;
+    if (this.slowT > 0) speed *= 0.55;
+    if (this.rootT > 0) speed = 0;
 
     const prevX = this.pos.x, prevZ = this.pos.z;
     if (this.dashT > 0) {

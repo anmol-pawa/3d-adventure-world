@@ -55,7 +55,8 @@ class Game {
     this.input = new Input($('touch-layer'));
     this.audio.setMuted(store.get('muted', false));
 
-    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = []; this.waves = []; this.meteors = []; this.loot = [];
+    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = []; this.waves = []; this.meteors = []; this.loot = []; this.props = [];
+    this.firePatchGeo = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2);
     this.dprScale = 1; this.slowT = 0; this.fastT = 0;
     this.projGeo = new THREE.IcosahedronGeometry(0.32, 1);
     this.shardGeo = new THREE.OctahedronGeometry(0.16, 0);
@@ -200,6 +201,8 @@ class Game {
     for (const w of this.waves) this.scene.remove(w.mesh);
     for (const m of this.meteors) this.scene.remove(m.ring, m.rock);
     for (const L of this.loot) this.scene.remove(L.g);
+    for (const o of this.props) this.scene.remove(o.g);
+    this.props = [];
     this.waves = []; this.meteors = []; this.loot = [];
     this.world.unlightAll();
     this.world.resetRelics(); this.relicsFound = 0;
@@ -748,6 +751,50 @@ class Game {
     }
   }
 
+  applyStatus(kind, t) {
+    const p = this.player;
+    if (kind === 'slow') p.slowT = Math.max(p.slowT || 0, t);
+    if (kind === 'root') p.rootT = Math.max(p.rootT || 0, t);
+    this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2.6, p.pos.z), kind === 'slow' ? 'SLOWED' : 'ROOTED', 'parry');
+  }
+
+  spawnSpikes(x, y, z, color) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x3a5a2a, emissive: color, emissiveIntensity: 0.6, flatShading: true });
+    const g = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2, r = i === 0 ? 0 : 0.6 + Math.random() * 1.3;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.6 + Math.random(), 5), mat);
+      sp.position.set(Math.cos(a) * r, 0.7, Math.sin(a) * r); sp.rotation.set((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5);
+      g.add(sp);
+    }
+    g.position.set(x, y, z); this.scene.add(g);
+    this.fx.emit(x, y + 0.5, z, { count: 30, color: 0x6a4a2a, speed: 5, up: 4, size: 0.5, life: 0.6, gravity: 10 });
+    this.props.push({ g, t: 0, life: 1.1, kind: 'spikes' });
+  }
+
+  spawnFirePatch(x, z) {
+    const y = this.world.height(x, z);
+    const m = new THREE.Mesh(this.firePatchGeo, new THREE.MeshBasicMaterial({ color: 0xff5010, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.set(x, y + 0.07, z); this.scene.add(m);
+    this.props.push({ g: m, t: 0, life: 3, kind: 'fire', tick: 0 });
+  }
+
+  updateProps(dt) {
+    const p = this.player;
+    for (let i = this.props.length - 1; i >= 0; i--) {
+      const o = this.props[i]; o.t += dt;
+      const k = o.t / o.life;
+      if (o.kind === 'spikes') { o.g.scale.y = k < 0.15 ? k / 0.15 : k > 0.8 ? Math.max(0.01, (1 - k) / 0.2) : 1; }
+      else if (o.kind === 'fire') {
+        o.g.material.opacity = 0.7 * (1 - k);
+        if (Math.random() < dt * 10) this.fx.emit(o.g.position.x, o.g.position.y, o.g.position.z, { count: 1, color: 0xff7020, speed: 0.5, up: 2, size: 0.5, life: 0.5, gravity: -1, jitter: 1 });
+        o.tick -= dt;
+        if (o.tick <= 0 && Math.hypot(p.pos.x - o.g.position.x, p.pos.z - o.g.position.z) < 1.1 && p.pos.y - o.g.position.y < 0.6) { o.tick = 0.5; this.hurtPlayer(6, o.g.position, 0); }
+      }
+      if (k >= 1) { this.scene.remove(o.g); o.g.traverse((c) => { if (c.material && o.kind !== 'fire') c.material.dispose(); }); if (o.kind === 'fire') o.g.material.dispose(); this.props.splice(i, 1); }
+    }
+  }
+
   perfectEvade() {
     const p = this.player;
     this.lastEvade = this.world.time; this.slowmo = 1.4;
@@ -768,6 +815,9 @@ class Game {
   shake(a) { this.shakeAmt = Math.min(2, this.shakeAmt + a); }
 
   spawnEnemy(type, x, z, opts = {}) {
+    // each floor mixes in its own special Hollow in place of some Husks/Wisps
+    const sp = this.world.theme.special;
+    if (sp && !opts.noSpecial && (type === 'husk' || type === 'wisp') && Math.random() < 0.4) type = sp;
     // keep spawns on land
     for (let i = 0; i < 8 && this.world.height(x, z) < 0.8; i++) { x *= 0.85; z *= 0.85; }
     const e = new Enemy(this, type, x, z, { tier: this.tier, ...opts });
@@ -1330,7 +1380,7 @@ class Game {
     $('exp-fill').style.width = (p.exp / p.expToNext) * 100 + '%';
     $('ally').hidden = !this.ally.active;
     if (this.ally.active) { const a = this.ally.body; $('ally-fill').style.width = (a.hp / a.maxHp) * 100 + '%'; $('ally').classList.toggle('down', a.dead); }
-    $('hero-tag').textContent = `${p.name || 'Wanderer'}  Lv ${p.level}`;
+    $('hero-tag').textContent = `${p.name || 'Wanderer'}  Lv ${p.level}${p.rootT > 0 ? '  · ROOTED' : p.slowT > 0 ? '  · SLOWED' : ''}`;
     $('btn-s1').style.setProperty('--cd', String((p.skillCd[p.skillSlots[0]] || 0) / (SKILLS[p.skillSlots[0]]?.cd || 1)));
     $('btn-s2').style.setProperty('--cd', String((p.skillCd[p.skillSlots[1]] || 0) / (SKILLS[p.skillSlots[1]]?.cd || 1)));
     const ready = p.ember >= p.maxEmber;
@@ -1423,6 +1473,7 @@ class Game {
       this.updatePickups(sdt);
       this.updateFlameWaves(sdt);
       this.updateMeteors(wdt);
+      this.updateProps(wdt);
       this.updateLoot(sdt);
       this.updateTutorial(dt);
       this.updateProgression(sdt);
