@@ -205,7 +205,21 @@ export class Player {
     this.slowT = Math.max(0, (this.slowT || 0) - dt); this.rootT = Math.max(0, (this.rootT || 0) - dt);
     for (const k in this.skillCd) this.skillCd[k] = Math.max(0, this.skillCd[k] - dt);
     if (this.dead) { this.updateTrail(false); return; }
-    if (this.skill || this.postDelay > 0) { this.updateSkill(dt, game); return; }
+    if (this.skill || this.postDelay > 0) {
+      // Skill Chain: a different skill during the post-motion delay cancels it and hits harder
+      if (!this.skill && this.postDelay > 0 && this.lastSkill) {
+        for (const [i, act] of [[0, 'skill1'], [1, 'skill2']]) {
+          const id = this.skillSlots[i];
+          if (input.consume(act) && id && id !== this.lastSkill && !((this.skillCd[id] || 0) > 0)) {
+            this.postDelay = 0; this.chainBonus = 1.3;
+            this.tryStartSkill(id, game);
+            if (this.skill && !this.isAlly) game.chainCallout();
+            break;
+          }
+        }
+      }
+      if (this.skill || this.postDelay > 0) { this.updateSkill(dt, game); return; }
+    }
 
     // Desired move direction relative to camera
     const mx = input.move.x, my = input.move.y;
@@ -296,7 +310,8 @@ export class Player {
     if (!def || def.unlock > this.level || (this.skillCd[id] || 0) > 0 || this.novaT) return;
     if (def.requires && (this.weapon.cls || 'sword') !== def.requires) return;
     this.attack = null; this.dashT = 0;
-    this.skill = { def, t: 0, next: 0 };
+    this.skill = { def, t: 0, next: 0, chain: this.chainBonus || 1 };
+    this.chainBonus = 1; this.lastSkill = id;
     this.skillCd[id] = this.skillCooldown(def);
     const before = this.masteryRank(id);
     this.mastery[id] = (this.mastery[id] || 0) + 1;
@@ -325,7 +340,7 @@ export class Player {
       }
       while (sk.next < def.hits.length && sk.t >= def.hits[sk.next].t) {
         const h = def.hits[sk.next];
-        game.playerStrike(this, { ...h, dmg: h.dmg * (1 + this.masteryRank(def.id) * 0.08), skill: def });
+        game.playerStrike(this, { ...h, dmg: h.dmg * (1 + this.masteryRank(def.id) * 0.08) * (sk.chain || 1), skill: def });
         sk.next++;
       }
       if (sk.t >= def.dur) {

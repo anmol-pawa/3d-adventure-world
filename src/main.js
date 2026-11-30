@@ -657,6 +657,14 @@ class Game {
     this.fx.emit(p.x, p.y + 1.2, p.z, { count: 30, color: def.color, speed: 5, up: 1, size: 0.4, life: 0.5, gravity: 0 });
   }
 
+  chainCallout() {
+    const el = $('skill-callout');
+    el.textContent = 'CHAIN · ' + el.textContent.replace(/^CHAIN · /, '');
+    this.dmg.spawn(new THREE.Vector3(this.player.pos.x, this.player.pos.y + 2.8, this.player.pos.z), 'CHAIN +30%', 'switch');
+    this.ach.chains = (this.ach.chains || 0) + 1;
+    if (this.ach.chains >= 10) this.unlock('chain10');
+  }
+
   gainExp(n) {
     const p = this.player;
     p.exp += n;

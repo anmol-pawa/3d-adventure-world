@@ -56,6 +56,6 @@
 - [x] Lore tablets: 2 per floor (10 total), read by walking up, tracked in Records, shown on minimap when near
 - [x] New Game+ covered by endless ascent: Floor 6+ cycles themes with stronger Hollow, more elites, better drops, keeping level/gear
 - [x] Seren gear: "Give to Seren" hands her a blade (stats + class + color), her old blade returns to your bag, saved per slot
-- [ ] Skill combos: chaining two different Sword Skills within 1 s grants a "Skill Connect" damage bonus
+- [x] Skill Chain: a different Sword Skill during post-motion delay cancels it for +30% damage, CHAIN callout, achievement
 - [ ] Mount/glider traversal on large floors (ember glider from cliffs)
 - [ ] In-game help page (controls, systems glossary) reachable from the menu
