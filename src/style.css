@@ -438,3 +438,7 @@ body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important
 #camp b { font-size: 11px; letter-spacing: 1px; color: #ffd27a; } #camp b.ally { color: #8ff0e0; }
 #camp span { font-size: 13px; line-height: 1.4; }
 @media (orientation: landscape) { #camp { left: 42%; } }
+
+.card-holder { display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(420px, 100%); }
+.result-card { width: 100%; max-width: 100%; border-radius: 12px; border: 1px solid rgba(255,210,150,.35); box-shadow: 0 8px 26px rgba(0,0,0,.45); -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.screen .share-btn { min-width: 0; padding: 6px 18px; font-size: 13px; }

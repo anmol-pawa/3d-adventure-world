@@ -71,5 +71,5 @@
 - [x] Cooking: Silverfin from fishing → bonfire meal (+20% attack, HP regen, 2 min), saved
 - [x] Seren campfire talk: first rest on floors 2-5 plays a short conversation (once per floor, saved)
 - [x] Weekly Challenge: week-seeded floor 3-5, two stacked modifiers, Lv16 preset + Epic blade, weekly best on Records
-- [ ] Share a run: generate a result card image (score, floor, time) the player can save
+- [x] Result card image after each run (scene snapshot + stats); long-press to save, Share button where supported
 - [ ] Seasonal palette for December (snow on Emberfall, lanterns)

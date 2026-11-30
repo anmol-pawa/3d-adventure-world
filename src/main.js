@@ -2090,6 +2090,35 @@ class Game {
     }
   }
 
+  // a shareable result card: scene snapshot + stats, rendered to an image the player can long-press to save
+  resultCard(won, title, stats) {
+    const W = 1080, H = 608, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    this.composer.render(); // the WebGL canvas isn't preserved between frames: draw a fresh one to copy
+    try { const src = this.canvas, ar = src.width / src.height, sw = ar > W / H ? src.height * W / H : src.width, sh = sw * H / W; x.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, W, H); } catch { /* no snapshot */ }
+    const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(14,8,30,.92)'); g.addColorStop(0.55, 'rgba(14,8,30,.55)'); g.addColorStop(1, 'rgba(14,8,30,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#ffa040'; x.font = '900 34px -apple-system, system-ui, sans-serif'; x.fillText('EMBERFALL', 56, 78);
+    x.fillStyle = won ? '#ffd27a' : '#ff9a8a'; x.font = '800 52px -apple-system, system-ui, sans-serif'; x.fillText(title, 56, 150);
+    x.font = '600 26px -apple-system, system-ui, sans-serif';
+    stats.forEach(([k, v], i) => { const y = 220 + i * 50; x.fillStyle = 'rgba(255,246,234,.7)'; x.fillText(k, 56, y); x.fillStyle = '#fff6ea'; x.font = '800 30px -apple-system, system-ui, sans-serif'; x.fillText(v, 330, y); x.font = '600 26px -apple-system, system-ui, sans-serif'; });
+    x.fillStyle = 'rgba(255,246,234,.5)'; x.font = '500 20px -apple-system, system-ui, sans-serif'; x.fillText(`${this.player.name || 'Wanderer'} · Lv ${this.player.level} · ${new Date().toLocaleDateString()}`, 56, H - 40);
+    return c;
+  }
+
+  showResultCard(won, title, stats, holder) {
+    const c = this.resultCard(won, title, stats), url = c.toDataURL('image/jpeg', 0.86);
+    const box = $(holder);
+    box.innerHTML = `<img class="result-card" src="${url}" alt="Result card: ${esc(title)}"><p class="empty-note">Press and hold the card to save or share it.</p>${navigator.canShare ? '<button class="share-btn">Share</button>' : ''}`;
+    box.querySelector('.share-btn')?.addEventListener('click', async () => {
+      try {
+        const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.86));
+        const file = new File([blob], 'emberfall-result.jpg', { type: 'image/jpeg' });
+        if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Emberfall', text: title });
+      } catch { /* user cancelled or sharing unavailable */ }
+    });
+  }
+
   endRun(won) {
     const lv = this.player.level, clearedFloor = this.floor;
     this.state = won ? 'victory' : 'gameover';
@@ -2150,6 +2179,7 @@ class Game {
       $('btn-retry').hidden = false;
       $('btn-retry').textContent = has ? 'Continue from last save' : 'Try again';
     }
+    this.showResultCard(won, won ? `Floor ${clearedFloor} cleared` : `Fell on Floor ${clearedFloor}`, [['Score', score.toLocaleString()], ['Time', time], ['Hollow slain', String(this.kills)], ['Best combo', String(this.maxCombo)]], won ? 'victory-card' : 'gameover-card');
     this.show(won ? 'victory' : 'gameover');
   }
 }
