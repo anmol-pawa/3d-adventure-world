@@ -25,7 +25,7 @@ import { rollBoons } from './boons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const SKILL_GLYPH = { sweep: '◎', arc: '⌃', lance: '➶', cascade: '✦' };
+const SKILL_GLYPH = { sweep: '◎', arc: '⌃', lance: '➶', cascade: '✦', tempest: '✕' };
 const store = {
   get(k, d) { try { const v = localStorage.getItem('emberfall.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) {
@@ -493,11 +493,12 @@ class Game {
     <div class="boonlist">${p.boons.length ? p.boons.map((b) => `<span>${b}</span>`).join('') : '<em>No boons yet. Light a beacon to earn one.</em>'}</div>`;
     const sk = $('tab-skills'); sk.innerHTML = '';
     for (const id of SKILL_ORDER) {
-      const d = SKILLS[id], ok = d.unlock <= p.level;
+      const d = SKILLS[id], ok = d.unlock <= p.level && (!d.requires || (p.weapon.cls || 'sword') === d.requires);
+      if (d.requires && !ok && !p.inventory.some((w) => w.cls === d.requires)) continue; // stays secret until you find dual blades
       const row = document.createElement('div');
       row.className = 'skillrow' + (ok ? '' : ' locked');
       row.style.setProperty('--sc', '#' + d.color.toString(16).padStart(6, '0'));
-      row.innerHTML = `<div class="sk-info"><b>${d.name}</b><span>${ok ? d.desc : 'Unlocks at Lv ' + d.unlock}</span><small>Cooldown ${p.skillCooldown(d).toFixed(1)}s · used ${p.mastery[id] || 0}×</small></div>
+      row.innerHTML = `<div class="sk-info"><b>${d.name}</b><span>${ok ? d.desc : d.requires ? 'Equip dual blades to use this skill.' : 'Unlocks at Lv ' + d.unlock}</span><small>Cooldown ${p.skillCooldown(d).toFixed(1)}s · used ${p.mastery[id] || 0}×</small></div>
         <div class="sk-mastery" title="Mastery">${'★'.repeat(p.masteryRank(id))}${'☆'.repeat(5 - p.masteryRank(id))}</div>
         <div class="sk-eq">${[0, 1].map((s) => `<button data-s="${s}" ${ok ? '' : 'disabled'} class="${p.skillSlots[s] === id ? 'on' : ''}">Slot ${s + 1}</button>`).join('')}</div>`;
       row.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
@@ -522,12 +523,14 @@ class Game {
     el.innerHTML = card(p.weapon, true) + (p.inventory.length ? `<div class="gear-list">${p.inventory.map((w) => card(w, false)).join('')}</div>` : '<p class="empty-note">No spare weapons yet. Hollow sometimes drop blades, and floor bosses always do.</p>') + `<p class="empty-note">Bag ${p.inventory.length} / 12</p><p class="gear-hint">Sword: balanced · Rapier: fast thrusts, +10% crit · Greatsword: slow, wide, heavy hits</p>`;
     el.querySelectorAll('.gear[data-uid]').forEach((g) => {
       const w = p.inventory.find((x) => x.uid === g.dataset.uid); if (!w) return;
-      g.querySelector('[data-a=eq]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); if (p.weapon.uid !== 'starter') p.inventory.push(p.weapon); p.equip(w); this.audio.play('ui'); this.renderEquipment(); };
+      g.querySelector('[data-a=eq]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); if (p.weapon.uid !== 'starter') p.inventory.push(p.weapon); p.equip(w); this.audio.play('ui'); this.renderEquipment(); this.syncSkillButtons();
+        if (w.cls === 'dual' && !p.skillSlots.includes('tempest')) this.banner('Dual Blades', 'Sword Skill unlocked: Twin Tempest (equip it in Sword Skills)', 2.6); };
       g.querySelector('[data-a=drop]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); p.gold += this.scrapValue(w); this.audio.play('pickup'); this.renderEquipment(); };
     });
   }
 
   menuTab(t) {
+    if (t === 'skills' || t === 'status') this.renderMenu();
     if (t === 'gear') this.renderEquipment();
     if (t === 'records') this.renderRecords();
     document.querySelectorAll('#pause .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
@@ -538,7 +541,7 @@ class Game {
     const p = this.player;
     [0, 1].forEach((i) => {
       const btn = $('btn-s' + (i + 1)), id = p.skillSlots[i], d = SKILLS[id];
-      btn.hidden = !d || d.unlock > p.level;
+      btn.hidden = !d || d.unlock > p.level || (d.requires && (p.weapon.cls || 'sword') !== d.requires);
       if (d) { btn.style.setProperty('--sc', '#' + d.color.toString(16).padStart(6, '0')); btn.querySelector('em').textContent = SKILL_GLYPH[id]; btn.setAttribute('aria-label', d.name); }
     });
   }
@@ -1132,6 +1135,7 @@ class Game {
   }
   checkAchievements() {
     const p = this.player;
+    if (p.weapon.cls === 'dual') this.unlock('dual');
     if (this.maxCombo >= 25) this.unlock('combo25');
     if (this.floor >= 2) this.unlock('floor2');
     if (this.floor >= 5) this.unlock('floor5');

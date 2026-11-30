@@ -21,6 +21,11 @@ export const SKILLS = {
     desc: 'Six lightning strikes, then a finishing blow.',
     hits: [0.1, 0.24, 0.38, 0.52, 0.66, 0.8].map((t) => ({ t, dmg: 20, range: 3.2, arc: 2.6, kb: 1 })).concat([{ t: 1.02, dmg: 70, range: 3.6, arc: 2.6, kb: 14, slam: true }]),
   },
+  tempest: {
+    id: 'tempest', name: 'Twin Tempest', unlock: 1, requires: 'dual', cd: 16, color: 0x9ad8ff, dur: 1.5, delay: 0.5, pose: 'flurry',
+    desc: 'Dual blades only: a ten-strike storm ending in a cross-slash.',
+    hits: [0.08, 0.18, 0.28, 0.38, 0.48, 0.58, 0.68, 0.78, 0.88, 0.98].map((t) => ({ t, dmg: 17, range: 3.3, arc: 3.0, kb: 1 })).concat([{ t: 1.25, dmg: 80, range: 3.8, arc: 3.0, kb: 16, slam: true }]),
+  },
 };
-export const SKILL_ORDER = ['sweep', 'arc', 'lance', 'cascade'];
-export const unlockedSkills = (level) => SKILL_ORDER.filter((id) => SKILLS[id].unlock <= level);
+export const SKILL_ORDER = ['sweep', 'arc', 'lance', 'cascade', 'tempest'];
+export const unlockedSkills = (level, cls) => SKILL_ORDER.filter((id) => SKILLS[id].unlock <= level && (!SKILLS[id].requires || SKILLS[id].requires === cls));

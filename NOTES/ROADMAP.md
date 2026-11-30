@@ -34,7 +34,7 @@
 - [x] Iron Oath one-life slots: +50% gold/drops, save deleted on death, Hall of the Fallen on title
 - [x] Daily Trial: date-seeded island + floor theme + modifier (Glass Cannon / Swarm / Kindled / Ironhide), preset Lv10 hero, per-day best score
 - [x] Weapon classes: Sword (balanced), Rapier (fast thrusts, +10% crit), Greatsword (slow, wide, heavy) — blade shape + combo poses per class
-- [ ] Dual blades class (late unlock) with its own skill
+- [x] Dual Blades class (Floor 4+, Epic+): off-hand blade, mirrored combo, exclusive Twin Tempest skill (11 hits), achievement
 - [x] Per-floor music moods (chord progression, pad brightness, sparkle octave)
 - [x] Merchant side quests (3 per floor): hunting contracts + lost satchel fetch, gold + EXP rewards, saved per slot
 - [x] Photo mode: frozen world, hidden HUD, orbit + zoom camera

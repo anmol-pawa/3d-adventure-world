@@ -9,6 +9,7 @@ export const CLASSES = {
   sword: { name: 'Sword', dur: 1, dmg: 1, range: 0, arc: 1, kb: 1, crit: 0, move: 0.25, blade: [1, 1], poses: null },
   rapier: { name: 'Rapier', dur: 0.72, dmg: 0.78, range: 0.4, arc: 0.55, kb: 0.6, crit: 10, move: 0.45, blade: [0.45, 1.18],
     poses: [{ from: [-0.9, 0.4, -0.5], to: [-1.75, 0.1, -0.1] }, { from: [-0.9, -0.3, -0.6], to: [-1.75, -0.1, -0.1] }, { from: [-0.6, 0, -0.3], to: [-1.8, 0, 0] }] },
+  dual: { name: 'Dual Blades', dur: 0.78, dmg: 1.12, range: 0.1, arc: 1.2, kb: 0.8, crit: 5, move: 0.4, blade: [0.9, 0.95], poses: null },
   greatsword: { name: 'Greatsword', dur: 1.38, dmg: 1.65, range: 0.5, arc: 1.25, kb: 1.6, crit: 0, move: 0.12, blade: [2.1, 1.28], poses: null },
 };
 
@@ -94,6 +95,10 @@ export class Player {
     sword.rotation.x = Math.PI / 2; // blade forward from fist
     this.sword = sword;
     this.armR.hand.add(sword);
+    // off-hand blade, shown only with dual blades
+    const off = sword.clone(true);
+    off.traverse((o) => { if (o.isMesh && o.material === bladeMat) o.material = bladeMat; });
+    this.armL.hand.add(off); off.visible = false; this.offSword = off;
     this.swordBase = new THREE.Object3D(); this.swordBase.position.y = 0.3; sword.add(this.swordBase);
     this.swordTip = new THREE.Object3D(); this.swordTip.position.y = 1.45; sword.add(this.swordTip);
     // cape
@@ -172,6 +177,8 @@ export class Player {
     this.weapon = w;
     const C = CLASSES[w.cls || 'sword'];
     this.sword.scale.set(C.blade[0], C.blade[1], 1);
+    this.offSword.scale.copy(this.sword.scale);
+    this.offSword.visible = (w.cls === 'dual');
     this.bladeMat.emissive.setHex(w.color); this.trailMat.uniforms.uColor.value.setHex(w.color);
     this.light.color.setHex(w.color);
   }
@@ -287,6 +294,7 @@ export class Player {
   tryStartSkill(id, game) {
     const def = SKILLS[id];
     if (!def || def.unlock > this.level || (this.skillCd[id] || 0) > 0 || this.novaT) return;
+    if (def.requires && (this.weapon.cls || 'sword') !== def.requires) return;
     this.attack = null; this.dashT = 0;
     this.skill = { def, t: 0, next: 0 };
     this.skillCd[id] = this.skillCooldown(def);
@@ -417,6 +425,11 @@ export class Player {
     } else {
       r.x = damp(r.x, -0.5 + sw * 0.5, 12, dt); r.y = damp(r.y, 0.2, 12, dt); r.z = damp(r.z, -0.25, 12, dt);
       this.body.rotation.y = damp(this.body.rotation.y, 0, 10, dt);
+    }
+    // dual blades: the off hand mirrors the sword arm, half a beat behind
+    if (this.offSword.visible && (this.attack || this.skill)) {
+      const l = this.armL.pivot.rotation, lag = Math.sin(performance.now() * 0.03) * 0.2;
+      l.set(r.x + lag, -r.y, -r.z);
     }
     // cape physics-ish wave
     const cp = this.cape.geometry.attributes.position, base = this.capeBase;

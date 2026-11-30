@@ -17,9 +17,10 @@ const BASES = {
   sword: ['Blade', 'Sabre', 'Longsword', 'Edge', 'Fang', 'Brand'],
   rapier: ['Rapier', 'Estoc', 'Needle', 'Foil'],
   greatsword: ['Greatsword', 'Claymore', 'Cleaver', 'Warblade'],
+  dual: ['Twinfangs', 'Gemini Edges', 'Paired Sabres', 'Mirrorblades'],
 };
 export const STARTER = { uid: 'starter', name: 'Ember Blade', rarity: 'common', atk: 0, crit: 0, cdr: 0, floor: 1, color: 0xff7a20, cls: 'sword' };
-export const CLASS_NAMES = { sword: 'Sword', rapier: 'Rapier', greatsword: 'Greatsword' };
+export const CLASS_NAMES = { sword: 'Sword', rapier: 'Rapier', greatsword: 'Greatsword', dual: 'Dual Blades' };
 
 export const rarityOf = (w) => RARITIES.find((r) => r.id === w.rarity) || RARITIES[0];
 
@@ -35,7 +36,8 @@ export function rollWeapon(floor, { minRarity = 0, luck = 0 } = {}) {
   const crit = ri >= 1 ? Math.round((2 + rand() * 6) * (ri)) : 0;
   const cdr = ri >= 2 ? Math.round(4 + rand() * 8 * (ri - 1)) : 0;
   const colors = { common: 0xff8a40, rare: 0x40b0ff, epic: 0xc060ff, legendary: 0xffd040 };
-  const roll = rand(), cls = roll < 0.5 ? 'sword' : roll < 0.75 ? 'rapier' : 'greatsword';
+  // dual blades are a late find: Floor 4+, Epic or better
+  const roll = rand(), cls = (floor >= 4 && ri >= 2 && rand() < 0.35) ? 'dual' : roll < 0.5 ? 'sword' : roll < 0.75 ? 'rapier' : 'greatsword';
   return { uid: Date.now().toString(36) + Math.floor(rand() * 1e6).toString(36), name: `${pick(PREFIX[r.id])} ${pick(BASES[cls])}`, rarity: r.id, atk, crit, cdr: Math.min(30, cdr), floor, color: colors[r.id], cls };
 }
 
