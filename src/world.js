@@ -437,13 +437,21 @@ export class World {
   }
 
   buildMotes() {
-    // drifting ember motes in the air around the player (wrap-around volume)
-    const N = 400;
+    // weather particles around the player (wrap-around volume): embers, snow, petals, ash or star-glints
+    const W = { embers: { n: 400, size: 0.18, add: true, rise: 1, sway: 0.4 }, snow: { n: 1700, size: 0.34, add: false, rise: -1.3, sway: 0.6, color: 0xffffff },
+      petals: { n: 800, size: 0.4, add: false, rise: -0.55, sway: 1.6, color: 0xff9ad0 }, ash: { n: 1100, size: 0.3, add: false, rise: -0.8, sway: 0.5, color: 0x5a5050 },
+      stars: { n: 450, size: 0.2, add: true, rise: 0.25, sway: 0.2 } }[this.theme.weather || 'embers'];
+    this.weather = W;
+    const N = W.n;
     const geo = new THREE.BufferGeometry();
     const p = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { p[i * 3] = (this.rand() - 0.5) * 80; p[i * 3 + 1] = this.rand() * 25; p[i * 3 + 2] = (this.rand() - 0.5) * 80; }
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const mat = new THREE.PointsMaterial({ color: this.theme.motes, size: 0.18, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+    const dotC = document.createElement('canvas'); dotC.width = dotC.height = 32;
+    const dx = dotC.getContext('2d'), grad = dx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.5, 'rgba(255,255,255,.8)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    dx.fillStyle = grad; dx.fillRect(0, 0, 32, 32);
+    const mat = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dotC), color: W.color ?? this.theme.motes, size: W.size, transparent: true, opacity: W.add ? 0.8 : 0.9, blending: W.add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false });
     this.motes = new THREE.Points(geo, mat);
     this.motes.frustumCulled = false;
     this.root.add(this.motes);
@@ -503,14 +511,17 @@ export class World {
     }
     // motes drift and wrap around focus
     const pos = this.motes.geometry.attributes.position, a = pos.array;
+    const W = this.weather;
     for (let i = 0; i < a.length; i += 3) {
-      a[i] += Math.sin(this.time * 0.5 + i) * dt * 0.4;
-      a[i + 1] += dt * (0.3 + (i % 7) * 0.05);
-      a[i + 2] += Math.cos(this.time * 0.4 + i) * dt * 0.4;
+      a[i] += Math.sin(this.time * 0.5 + i) * dt * W.sway;
+      a[i + 1] += dt * W.rise * (0.6 + (i % 7) * 0.12);
+      a[i + 2] += Math.cos(this.time * 0.4 + i) * dt * W.sway;
       if (a[i] - focus.x > 40) a[i] -= 80; else if (a[i] - focus.x < -40) a[i] += 80;
       if (a[i + 2] - focus.z > 40) a[i + 2] -= 80; else if (a[i + 2] - focus.z < -40) a[i + 2] += 80;
       if (a[i + 1] > focus.y + 22) a[i + 1] = focus.y - 3;
+      else if (a[i + 1] < focus.y - 4) a[i + 1] = focus.y + 22;
     }
+    if (W === this.weather && this.theme.weather === 'stars') this.motes.material.opacity = 0.6 + Math.sin(this.time * 3) * 0.25;
     pos.needsUpdate = true;
   }
 
