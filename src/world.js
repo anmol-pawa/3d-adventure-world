@@ -183,10 +183,19 @@ export class World {
       const end = { x: land.x + Math.cos(a) * 4.8, z: land.z + Math.sin(a) * 4.8 };
       const bob = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff3030, emissive: 0x401010 }));
       bob.position.set(land.x + Math.cos(a) * 9, 0.05, land.z + Math.sin(a) * 9); bob.visible = false; this.root.add(bob);
-      this.dock = { x: land.x + Math.cos(a) * 2.5, z: land.z + Math.sin(a) * 2.5, deckY: g.position.y + 0.98, end, bob, a };
+      this.dock = { x: land.x + Math.cos(a) * 2.5, z: land.z + Math.sin(a) * 2.5, deckY: g.position.y + 0.98, end, bob, a, lx: land.x, lz: land.z };
       return;
     }
   }
+
+  // walkable surfaces: the dock deck sits above the shallows
+  onDock(x, z) {
+    const d = this.dock; if (!d) return false;
+    const dx = x - d.lx, dz = z - d.lz, ca = Math.cos(d.a), sa = Math.sin(d.a);
+    const along = dx * ca + dz * sa, side = -dx * sa + dz * ca;
+    return along > -0.2 && along < 5.6 && Math.abs(side) < 0.95;
+  }
+  groundAt(x, z) { const h = Math.max(this.height(x, z), -0.6); return this.onDock(x, z) ? Math.max(h, this.dock.deckY) : h; }
 
   buildChests() {
     const rand = this.rand;

@@ -317,7 +317,7 @@ class Game {
     return {
       name: p.name, floor: this.floor, level: p.level, exp: p.exp, hp: Math.ceil(p.hp), maxHp: p.maxHp, ember: p.ember,
       stats: { damageMul: p.damageMul, speedMul: p.speedMul, dashCdMul: p.dashCdMul, emberMul: p.emberMul, lifesteal: p.lifesteal, revive: p.revive, flameWave: p.flameWave, armor: p.armor, ignite: p.ignite },
-      gold: p.gold, potions: p.potions, upgrades: p.upgrades,
+      gold: p.gold, potions: p.potions, upgrades: p.upgrades, fish: p.fish, mealT: Math.round(p.mealT || 0),
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
@@ -332,7 +332,7 @@ class Game {
     p.maxHp = d.maxHp || 100; p.hp = Math.max(1, Math.min(p.maxHp, d.hp || p.maxHp)); p.ember = d.ember || 0;
     Object.assign(p, d.stats || {});
     p.boons = d.boons || []; p.skillSlots = d.skillSlots || ['sweep', null];
-    p.gold = d.gold || 0; p.potions = d.potions ?? 1; p.upgrades = d.upgrades || {};
+    p.gold = d.gold || 0; p.potions = d.potions ?? 1; p.upgrades = d.upgrades || {}; p.fish = d.fish || 0; p.mealT = d.mealT || 0;
     p.mastery = d.mastery || {}; p.inventory = d.inventory || []; p.equip(d.weapon || { ...STARTER });
     (d.beacons || []).forEach((lit, i) => { if (lit && this.world.beacons[i]) this.world.lightBeacon(i); });
     this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
@@ -1405,10 +1405,20 @@ class Game {
     let msg;
     if (r < 0.12) { p.ember = p.maxEmber; msg = 'Ember Koi! Nova meter filled'; this.unlock('koi'); }
     else if (r < 0.32 && p.potions < 5) { p.potions++; msg = 'Fished up a Healing Draught'; }
+    else if (r < 0.62 && p.fish < 5) { p.fish++; msg = `Caught a Silverfin · cook it at the bonfire (${p.fish}/5)`; }
     else { const g = Math.round((30 + Math.random() * 90) * (1 + (this.floor - 1) * 0.3)); p.gold += g; msg = `Caught a fish · ${g} gold`; }
     this.audio.play('pickup');
     this.fx.emit(this.world.dock.bob.position.x, 0.4, this.world.dock.bob.position.z, { count: 30, color: 0xc0e8ff, speed: 4, up: 4, size: 0.35, life: 0.6, gravity: 9 });
     this.banner('Catch!', msg, 1.8); this.endFish(); this.save('fish');
+  }
+
+  cook() {
+    const p = this.player;
+    p.fish--; p.mealT = 120;
+    this.audio.play('heal');
+    this.fx.emit(this.world.bonfire.x, this.world.height(this.world.bonfire.x, this.world.bonfire.z) + 1.2, this.world.bonfire.z, { count: 30, color: 0xffd090, speed: 1.5, up: 3, size: 0.4, life: 1, gravity: -1 });
+    this.banner('Grilled Silverfin', '+20% attack and HP regen for 2 minutes', 2.2);
+    this.save('cook');
   }
 
   rest() {
@@ -1895,6 +1905,8 @@ class Game {
     $('exp-fill').style.width = (p.exp / p.expToNext) * 100 + '%';
     $('ally').hidden = !this.ally.active;
     if (this.ally.active) { const a = this.ally.body; $('ally-fill').style.width = (a.hp / a.maxHp) * 100 + '%'; $('ally').classList.toggle('down', a.dead); }
+    $('meal').hidden = !(p.mealT > 0);
+    if (p.mealT > 0) $('meal').textContent = `🍖 ${Math.ceil(p.mealT)}s`;
     $('hero-tag').textContent = `${this.iron ? '⛨ ' : ''}${p.name || 'Wanderer'}  Lv ${p.level}${p.rootT > 0 ? '  · ROOTED' : p.slowT > 0 ? '  · SLOWED' : ''}`;
     $('btn-s1').style.setProperty('--cd', String((p.skillCd[p.skillSlots[0]] || 0) / (SKILLS[p.skillSlots[0]]?.cd || 1)));
     $('btn-s2').style.setProperty('--cd', String((p.skillCd[p.skillSlots[1]] || 0) / (SKILLS[p.skillSlots[1]]?.cd || 1)));
@@ -1987,6 +1999,8 @@ class Game {
       const bf = this.world.bonfire, nearB = bf && Math.hypot(this.player.pos.x - bf.x, this.player.pos.z - bf.z) < 3 && !this.player.dead && this.safeZone;
       $('btn-rest').hidden = !nearB;
       if (nearB && this.input.consume('rest')) this.rest();
+      $('btn-cook').hidden = !(nearB && this.player.fish > 0);
+      if (nearB && this.player.fish > 0 && this.input.consume('cook')) this.cook();
       const m = this.world.merchant, nearM = Math.hypot(this.player.pos.x - m.x, this.player.pos.z - m.z) < 3.4 && !this.player.dead;
       $('btn-trade').hidden = !nearM;
       if (nearM && this.input.consume('trade')) this.openShop();

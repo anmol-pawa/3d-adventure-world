@@ -165,12 +165,12 @@ export class Player {
     this.skillSlots = ['sweep', null]; this.skillCd = {};
     this.mastery = {}; // skill id -> uses
     this.weapon = { ...STARTER }; this.inventory = [];
-    this.gold = 0; this.potions = 1; this.upgrades = {};
+    this.gold = 0; this.potions = 1; this.upgrades = {}; this.fish = 0; this.mealT = 0;
   }
 
   masteryRank(id) { return Math.min(5, Math.floor((this.mastery[id] || 0) / 8)); }
   skillCooldown(def) { return def.cd * (1 - (this.weapon.cdr || 0) / 100) * (1 - this.masteryRank(def.id) * 0.06); }
-  get atkMul() { return this.damageMul * (1 + (this.weapon.atk || 0) / 100); }
+  get atkMul() { return this.damageMul * (1 + (this.weapon.atk || 0) / 100) * (this.mealT > 0 ? 1.2 : 1); }
   get critChance() { return 0.15 + ((this.weapon.crit || 0) + (CLASSES[this.weapon.cls || 'sword'].crit || 0)) / 100; }
 
   equip(w) {
@@ -203,6 +203,7 @@ export class Player {
     this.lastHurt += dt;
     this.postDelay = Math.max(0, this.postDelay - dt);
     this.slowT = Math.max(0, (this.slowT || 0) - dt); this.rootT = Math.max(0, (this.rootT || 0) - dt);
+    if (this.mealT > 0) { this.mealT -= dt; if (!this.dead) this.hp = Math.min(this.maxHp, this.hp + dt * 2); }
     for (const k in this.skillCd) this.skillCd[k] = Math.max(0, this.skillCd[k] - dt);
     if (this.dead) { this.updateTrail(false); return; }
     if (this.skill || this.postDelay > 0) {
@@ -267,7 +268,7 @@ export class Player {
 
     // --- movement
     let speed = 7.6 * this.speedMul;
-    const ground = world.height(this.pos.x, this.pos.z);
+    const ground = world.groundAt(this.pos.x, this.pos.z);
     const inWater = ground < 0.15;
     if (inWater) speed *= 0.6;
     if (this.attack) speed *= CLASSES[this.weapon.cls || 'sword'].move;
@@ -297,7 +298,7 @@ export class Player {
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
     // don't walk into deep water
-    if (world.height(this.pos.x, this.pos.z) < -0.9) {
+    if (world.height(this.pos.x, this.pos.z) < -0.9 && !world.onDock(this.pos.x, this.pos.z)) {
       if (world.height(this.pos.x, prevZ) >= -0.9) this.pos.z = prevZ;
       else if (world.height(prevX, this.pos.z) >= -0.9) this.pos.x = prevX;
       else { this.pos.x = prevX; this.pos.z = prevZ; }
@@ -324,7 +325,7 @@ export class Player {
       if (Math.random() < dt * 30) game.fx.emit(this.pos.x, this.pos.y + 1.4, this.pos.z, { count: 1, color: 0xffa040, speed: 0.5, up: 0, size: 0.5, life: 0.5, gravity: 0 });
     } else this.vel.y -= 26 * dt;
     this.pos.y += this.vel.y * dt;
-    const g2 = Math.max(world.height(this.pos.x, this.pos.z), -0.6);
+    const g2 = world.groundAt(this.pos.x, this.pos.z);
     if (this.pos.y <= g2) {
       if (!this.onGround && this.vel.y < -8) { game.audio.play('land'); game.fx.emit(this.pos.x, g2 + 0.1, this.pos.z, { count: 10, color: 0xd8c0a0, speed: 4, up: 0.5, size: 0.35, life: 0.4, gravity: 2 }); }
       if (this.plunge) { game.plungeImpact(this, this.plunge.y0 - g2); this.plunge = null; }
@@ -384,10 +385,10 @@ export class Player {
     }
     const prevX = this.pos.x, prevZ = this.pos.z;
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
-    if (world.height(this.pos.x, this.pos.z) < -0.9) { this.pos.x = prevX; this.pos.z = prevZ; }
+    if (world.height(this.pos.x, this.pos.z) < -0.9 && !world.onDock(this.pos.x, this.pos.z)) { this.pos.x = prevX; this.pos.z = prevZ; }
     world.collide(this.pos, this.radius);
     this.vel.y -= 26 * dt; this.pos.y += this.vel.y * dt;
-    const g2 = Math.max(world.height(this.pos.x, this.pos.z), -0.6);
+    const g2 = world.groundAt(this.pos.x, this.pos.z);
     if (this.pos.y <= g2) { this.pos.y = g2; this.vel.y = 0; this.onGround = true; }
     this.animate(dt, 0, game);
   }

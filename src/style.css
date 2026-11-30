@@ -429,3 +429,6 @@ body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important
 #chest-hold { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px #000; }
 #chest-hold i { width: 120px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.5); overflow: hidden; position: relative; }
 #chest-hold i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #ffb040, #ffe090); transform-origin: left; transform: scaleX(var(--k, 0)); }
+
+.pill-btn.cook { bottom: calc(136px + var(--sab)); background: linear-gradient(180deg, #ffe0a0, #ffb060); }
+#meal { font-size: 10px; font-weight: 700; color: #ffd8a0; text-shadow: 0 1px 2px #000; }

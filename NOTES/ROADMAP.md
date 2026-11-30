@@ -67,5 +67,7 @@
 - [x] Rest bonfire in the plaza (G / button): full heal for hero + Seren, saves, toggles day/night tint (saved)
 - [x] Night life: glowing mushroom clusters, fireflies, more Wisps after dark
 - [x] Fishing dock on each floor shore (B / button): wait for the bite, strike in time; gold, potions, rare Ember Koi
-- [ ] Walkable dock deck (stand on the planks rather than the shallows)
-- [ ] Cooking at the bonfire: turn fish into a timed buff (attack/regen)
+- [x] Walkable dock deck (ground height follows the planks)
+- [x] Cooking: Silverfin from fishing → bonfire meal (+20% attack, HP regen, 2 min), saved
+- [ ] Seren camp scene at the bonfire (short dialogue when resting on new floors)
+- [ ] Weekly challenge seed with a harder modifier stack
