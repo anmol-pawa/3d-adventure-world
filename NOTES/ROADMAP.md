@@ -20,5 +20,5 @@
 - [x] Wind sway for grass + trees (vertex shader, instanced)
 - [ ] Lighting pass: god rays, water sun glint, footstep dust, hit sparks on terrain
 - [x] Lock-on (T / ⌖ button): reticle, camera framing, aim + skills target the lock, auto-advance on kill
-- [ ] Achievements + per-slot stats screen
-- [ ] Save export/import code (move saves between devices)
+- [x] 14 achievements per slot with unlock toasts + Records tab
+- [x] Save codes: export a slot as EMBER1: code (copy), import into any slot on another device

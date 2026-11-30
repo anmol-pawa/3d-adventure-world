@@ -8,7 +8,8 @@ import { World, ISLAND_R } from './world.js';
 import { Player } from './player.js';
 import { Enemy } from './enemies.js';
 import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
-import { SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo } from './save.js';
+import { SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw } from './save.js';
+import { ACHIEVEMENTS } from './achievements.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
 import { Companion, ALLY_NAME } from './companion.js';
@@ -138,6 +139,7 @@ class Game {
     tap($('btn-start'), () => this.showSlots());
     tap($('btn-continue'), () => { const i = lastSlot(); if (i !== null && readSlot(i)) this.loadGame(i); });
     tap($('btn-slots-back'), () => this.toTitle());
+    tap($('btn-import'), () => this.showImport());
     tap($('btn-retry'), () => { if (this.slot !== null && readSlot(this.slot)) this.loadGame(this.slot); else { this.resetRun(); this.start(); } });
     tap($('btn-go-title'), () => this.toTitle());
     tap($('btn-again'), () => this.start());
@@ -202,7 +204,7 @@ class Game {
     this.world.altarCrystal.material.emissiveIntensity = 0.4;
     this.trial = null; this.boss = null; this.bossTriggered = false; this.lockTarget = null;
     this.spawnTimer = 6;
-    if (!keepHero) { this.runTime = 0; this.score = 0; this.kills = 0; this.maxCombo = 0; }
+    if (!keepHero) { this.runTime = 0; this.score = 0; this.kills = 0; this.maxCombo = 0; this.ach = { got: {}, parries: 0, switches: 0 }; }
     this.combo = 0; this.comboT = 0; this.floorTime = 0;
     this.camYaw = this.player.yaw + Math.PI; this.camPitch = 0.38;
     this.camTarget.copy(this.player.pos);
@@ -242,7 +244,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared,
+      cleared: !!this.cleared, ach: this.ach,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -266,6 +268,7 @@ class Game {
       p.pos.y = this.world.height(p.pos.x, p.pos.z);
     }
     p.yaw = d.yaw ?? Math.PI;
+    this.ach = d.ach || { got: {}, parries: 0, switches: 0 };
     if (d.cleared) this.openGate(false);
     this.score = d.score || 0; this.kills = d.kills || 0; this.maxCombo = d.maxCombo || 0; this.runTime = d.runTime || 0; this.floorTime = d.floorTime || 1;
     this.camYaw = p.yaw + Math.PI; this.camTarget.copy(p.pos);
@@ -324,8 +327,9 @@ class Game {
         card.innerHTML = `<div class="slot-top"><b>${esc(d.name)}</b><span>Lv ${d.level}</span></div>
           <div class="slot-floor">Floor ${d.floor} · ${theme.name}</div>
           <div class="slot-meta"><span>${(d.beacons || []).filter(Boolean).length}/3 beacons</span><span>${fmtTime(d.runTime)}</span><span>${fmtAgo(d.savedAt)}</span></div>
-          <div class="slot-actions"><button class="primary" data-a="load">Continue</button><button data-a="del">Delete</button></div>`;
+          <div class="slot-actions"><button class="primary" data-a="load">Continue</button><button data-a="exp">Export</button><button data-a="del">Delete</button></div>`;
         card.querySelector('[data-a=load]').onclick = () => { this.audio.play('ui'); this.loadGame(i); };
+        card.querySelector('[data-a=exp]').onclick = () => this.showCode(exportCode(i), d.name);
         const del = card.querySelector('[data-a=del]');
         del.onclick = () => {
           if (del.dataset.armed) { deleteSlot(i); if (lastSlot() === i) setLastSlot(null); this.showSlots(); return; }
@@ -342,6 +346,35 @@ class Game {
       box.appendChild(card);
     }
     this.show('slots');
+  }
+
+  showCode(code, name) {
+    const box = $('code-panel');
+    box.hidden = false;
+    $('code-title').textContent = `Save code for ${name}`;
+    $('code-hint').textContent = 'Copy this code, then on your other device choose Import save code and paste it.';
+    const ta = $('code-text'); ta.value = code; ta.readOnly = true;
+    $('code-actions').innerHTML = '<button id="code-copy" class="primary">Copy code</button><button id="code-close">Close</button>';
+    $('code-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(code); $('code-copy').textContent = 'Copied'; }
+      catch { ta.focus(); ta.select(); $('code-copy').textContent = 'Select all and copy'; }
+    };
+    $('code-close').onclick = () => { box.hidden = true; };
+  }
+
+  showImport() {
+    const box = $('code-panel');
+    box.hidden = false;
+    $('code-title').textContent = 'Import save code';
+    $('code-hint').textContent = 'Paste a code that starts with EMBER1:, then choose a slot to store it in.';
+    const ta = $('code-text'); ta.value = ''; ta.readOnly = false; ta.focus();
+    $('code-actions').innerHTML = [0, 1, 2].map((i) => `<button data-slot="${i}">Into slot ${i + 1}${readSlot(i) ? ' (replace)' : ''}</button>`).join('') + '<button id="code-close">Cancel</button>';
+    $('code-actions').querySelectorAll('[data-slot]').forEach((b) => b.onclick = () => {
+      const d = importCode(ta.value);
+      if (!d) { $('code-hint').textContent = 'That code isn\u2019t valid. Make sure you copied all of it, starting with EMBER1:'; return; }
+      writeRaw(+b.dataset.slot, d); box.hidden = true; this.showSlots();
+    });
+    $('code-close').onclick = () => { box.hidden = true; };
   }
 
   // ---------- status menu (pause)
@@ -403,6 +436,7 @@ class Game {
 
   menuTab(t) {
     if (t === 'gear') this.renderEquipment();
+    if (t === 'records') this.renderRecords();
     document.querySelectorAll('#pause .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll('#pause .tab').forEach((el) => { el.hidden = el.id !== 'tab-' + t; });
   }
@@ -526,6 +560,7 @@ class Game {
       const isSwitch = this.ally.alive && partnerHit !== undefined && now - partnerHit < 1.5;
       if (player.isAlly) e.lastAllyHit = now; else e.lastHeroHit = now;
       const dmg = Math.round(s.dmg * player.atkMul * (isCrit ? 1.8 : 1) * (isSwitch ? 1.5 : 1) * (0.9 + Math.random() * 0.2));
+      if (isSwitch) this.ach.switches++;
       if (isSwitch && now - (this.lastSwitchFx || 0) > 1.2) { this.lastSwitchFx = now; this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 2.4 * e.cfg.scale, e.pos.z), 'SWITCH!', 'switch'); this.audio.play('crit'); }
       const dir = new THREE.Vector3(dx, 0, dz).normalize();
       const killed = e.takeHit(dmg, dir, s.kb);
@@ -546,7 +581,7 @@ class Game {
       const dx = p.pos.x - player.pos.x, dz = p.pos.z - player.pos.z, d = Math.hypot(dx, dz);
       if (d < s.range + 0.5 && (dx * f.x + dz * f.z) / (d || 1) > 0 && Math.abs(p.pos.y - player.pos.y - 1) < 2) {
         p.life = 0; this.fx.emit(p.pos.x, p.pos.y, p.pos.z, { count: 14, color: 0xffffff, speed: 6, size: 0.3, life: 0.3 });
-        this.dmg.spawn(p.pos, 'PARRY', 'parry'); this.score += 50; hitAny = true;
+        this.dmg.spawn(p.pos, 'PARRY', 'parry'); this.score += 50; hitAny = true; this.ach.parries++;
       }
     }
     if (s.slam && player.flameWave) this.spawnFlameWave(player);
@@ -582,6 +617,7 @@ class Game {
       if (e.cfg.boss && !killed) this.checkBossPhase(e);
     }
     for (const pr of this.projectiles) if (pr.pos.distanceTo(p) < 12) pr.life = 0;
+    if (this.enemies.filter((e) => !e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 10 + e.radius).length + this.enemies.filter((e) => e.dead && e.removeT < 0.05).length >= 5) this.unlock('nova5');
     this.banner('EMBER NOVA', '', 1);
   }
 
@@ -864,6 +900,8 @@ class Game {
     this.audio.play('shatter'); this.shake(e.cfg.boss ? 2 : 0.3);
     this.dropLoot(e);
     this.gainExp(e.exp);
+    this.unlock('first');
+    if (e.cfg.boss) this.unlock('boss');
     const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4));
     this.player.gold += gold;
     if (e.cfg.boss) {
@@ -873,6 +911,35 @@ class Game {
       this.audio.play('victory');
       for (const o of this.enemies) if (!o.dead && o !== e) o.die();
     }
+  }
+
+  // ---------- achievements
+  unlock(id) {
+    if (!this.ach || this.ach.got[id] || this.slot === null) return;
+    const a = ACHIEVEMENTS.find((x) => x.id === id); if (!a) return;
+    this.ach.got[id] = Date.now();
+    const el = $('ach-toast');
+    el.innerHTML = `<small>Achievement</small><b>${a.name}</b><span>${a.desc}</span>`;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    this.audio.play('beacon');
+  }
+  checkAchievements() {
+    const p = this.player;
+    if (this.maxCombo >= 25) this.unlock('combo25');
+    if (this.floor >= 2) this.unlock('floor2');
+    if (this.floor >= 5) this.unlock('floor5');
+    if (this.relicsFound >= 6) this.unlock('relics');
+    if (p.gold >= 5000) this.unlock('rich');
+    if (p.level >= 20) this.unlock('lv20');
+    if (Object.keys(p.mastery).some((id) => p.masteryRank(id) >= 5)) this.unlock('mastery');
+    if (p.weapon.rarity === 'legendary' || p.inventory.some((w) => w.rarity === 'legendary')) this.unlock('legend');
+    if (this.ach.parries >= 10) this.unlock('parry10');
+    if (this.ach.switches >= 10) this.unlock('switch10');
+  }
+  renderRecords() {
+    const got = this.ach.got;
+    $('tab-records').innerHTML = `<p class="empty-note">${Object.keys(got).length} / ${ACHIEVEMENTS.length} achievements · ${this.kills} Hollow slain · best combo ${this.maxCombo}</p>
+      <div class="achlist">${ACHIEVEMENTS.map((a) => `<div class="ach ${got[a.id] ? 'got' : ''}"><i>${got[a.id] ? '★' : '☆'}</i><div><b>${a.name}</b><span>${a.desc}</span></div></div>`).join('')}</div>`;
   }
 
   // ---------- floor gate (appears after the floor boss falls)
@@ -971,6 +1038,7 @@ class Game {
         b.progress = t.wave / t.waves;
         if (t.wave >= t.waves) {
           this.world.lightBeacon(t.i);
+          this.unlock('beacon');
           this.audio.play('beacon'); this.shake(0.8);
           this.fx.emit(b.x, b.y + 7, b.z, { count: 200, color: 0xffa040, speed: 12, up: 8, size: 0.7, life: 1.6, gravity: 5 });
           this.shockwaves.spawn(b.x, b.y, b.z, { color: 0xffa040, maxR: 16, life: 0.9 });
@@ -1296,6 +1364,7 @@ class Game {
       this.runTime += dt; this.floorTime += dt;
       // periodic autosave when it's calm (no trial, no boss, nothing close)
       this.saveTimer -= dt;
+      if (this.frame % 30 === 0) this.checkAchievements();
       if (this.saveTimer <= 0) {
         const calm = !this.trial && !(this.boss && !this.boss.dead) && !this.nearestEnemy(this.player.pos, 15) && !this.player.dead;
         if (calm) this.save('auto'); else this.saveTimer = 5;

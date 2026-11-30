@@ -25,3 +25,21 @@ export function fmtAgo(ts) {
   if (d < 86400) return Math.floor(d / 3600) + ' h ago';
   return new Date(ts).toLocaleDateString();
 }
+
+// Portable save codes: base64 of the slot JSON (UTF-8 safe), prefixed so pasted junk is rejected.
+export function exportCode(i) {
+  const d = readSlot(i); if (!d) return '';
+  const bytes = new TextEncoder().encode(JSON.stringify(d));
+  let bin = ''; bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return 'EMBER1:' + btoa(bin);
+}
+export function importCode(code) {
+  const m = String(code).trim().match(/^EMBER1:([A-Za-z0-9+/=\s]+)$/);
+  if (!m) return null;
+  try {
+    const bin = atob(m[1].replace(/\s/g, ''));
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    return d && d.v && d.floor ? d : null;
+  } catch { return null; }
+}
+export function writeRaw(i, d) { try { localStorage.setItem('emberfall.slot.' + i, JSON.stringify(d)); return true; } catch { return false; } }

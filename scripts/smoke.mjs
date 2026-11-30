@@ -108,6 +108,22 @@ results.allyFights = await G(() => ({ enemyHp: window.__game.allyTest.hp, max: w
 await page.reload(); await ready();
 await click('#btn-continue'); await page.waitForTimeout(500);
 results.floor2AfterReload = await G(() => ({ floor: window.__game.floor, level: window.__game.player.level }));
+// achievements + records tab
+results.ach = await G(() => Object.keys(window.__game.ach.got));
+await page.keyboard.press('Escape'); await G(() => window.__game.menuTab('records')); await page.waitForTimeout(200); await shot('09-records');
+await click('#btn-resume');
+// save code: export slot 1, import into slot 3, load it
+await G(() => { window.__game.save('manual'); window.__game.toTitle(); });
+await click('#btn-start'); await page.waitForTimeout(200);
+await click('#slot-list .slot:nth-child(2) [data-a=exp]');
+const code = await G(() => document.getElementById('code-text').value);
+await shot('10-export');
+await click('#code-close'); await click('#btn-import');
+await G((c) => { document.getElementById('code-text').value = c; }, code);
+await click('#code-actions [data-slot="2"]'); await page.waitForTimeout(200);
+await click('#slot-list .slot:nth-child(3) [data-a=load]'); await page.waitForTimeout(500);
+results.importCode = await G((c) => ({ codeLen: c.length, prefix: c.slice(0, 7), slot: window.__game.slot, floor: window.__game.floor, name: window.__game.player.name }), code);
+// bad code is rejected
 // game over -> continue from save
 await G(() => { const g = window.__game; g.player.invuln = 0; g.hurtPlayer(99999, g.player.pos.clone().add({ x: 1, y: 0, z: 0 })); });
 await page.waitForFunction(() => window.__game.state === 'gameover', null, { timeout: 60000 });
