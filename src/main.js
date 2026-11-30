@@ -320,7 +320,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared, skyRelic: !!this.world.skyRelic?.taken, chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
+      cleared: !!this.cleared, night: this.world.nightTarget || 0, skyRelic: !!this.world.skyRelic?.taken, chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -337,6 +337,7 @@ class Game {
     this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
     (d.relics || []).forEach((t, i) => { const r = this.world.relics[i]; if (t && r) { r.taken = true; r.group.visible = false; } });
     this.relicsFound = this.world.relics.filter((r) => r.taken).length;
+    this.world.night = this.world.nightTarget = d.night || 0; this.world.applyPalette(this.world.restore);
     (d.chests || []).forEach((o, i) => { const c = this.world.chests[i]; if (o && c) { c.opened = true; c.woke = true; c.lidPivot.rotation.x = -1.9; } });
     if (d.skyRelic && this.world.skyRelic) { this.world.skyRelic.taken = true; this.world.skyRelic.group.visible = false; }
     if (d.pos) {
@@ -1281,15 +1282,29 @@ class Game {
     if (!this.world.chests.some((c) => !c.opened && c.woke && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.2)) $('chest-hold').hidden = true;
   }
 
-  openChest(c) {
-    c.opened = true; $('chest-hold').hidden = true;
+  openChest(c, fromMimic = false) {
+    if (!fromMimic && !c.mimicChecked) {
+      c.mimicChecked = true;
+      if (Math.random() < 0.17) {
+        // it bites back
+        $('chest-hold').hidden = true; c.group.visible = false;
+        const m = this.spawnEnemy('brute', c.x, c.z, { noElite: true, noSpecial: true });
+        m.name = 'Gilded Mimic'; m.hp = m.maxHp = Math.round(m.maxHp * 2.2); m.exp *= 3; m.mimicOf = c; m.cfg.speed *= 1.3;
+        m.m.glowMat.emissive.setHex(0xffc040); m.m.bodyMat.color.setHex(0x8a5a20);
+        this.banner('Mimic!', 'The chest was alive', 1.8); this.audio.play('roar'); this.shake(0.6);
+        this.unlock('mimic');
+        return;
+      }
+    }
+    c.opened = true; c.group.visible = true; $('chest-hold').hidden = true;
     const p = this.player, gold = Math.round(200 * (1 + (this.floor - 1) * 0.6));
     p.gold += gold;
     const w = rollWeapon(this.floor, { minRarity: 1, luck: 0.8 });
     if (p.inventory.length < 12) { p.inventory.push(w); this.lootToast(w); } else p.gold += this.scrapValue(w);
     this.audio.play('victory'); this.shake(0.3);
     this.fx.emit(c.x, this.world.height(c.x, c.z) + 1, c.z, { count: 80, color: 0xffd060, speed: 6, up: 6, size: 0.5, life: 1, gravity: 6 });
-    this.banner('Chest opened', `${gold} gold`, 1.8);
+    if (fromMimic) p.gold += gold;
+    this.banner(fromMimic ? 'Mimic slain' : 'Chest opened', `${fromMimic ? gold * 2 : gold} gold`, 1.8);
     this.save('chest');
   }
 
@@ -1355,6 +1370,17 @@ class Game {
   }
   closeShop() { this.state = 'playing'; this.show(null); this.input.reset(); this.clock.getDelta(); }
 
+  rest() {
+    const p = this.player;
+    p.hp = p.maxHp; p.slowT = 0; p.rootT = 0;
+    if (this.ally.active && !this.ally.body.dead) this.ally.body.hp = this.ally.body.maxHp;
+    this.world.nightTarget = (this.world.nightTarget || 0) > 0.5 ? 0 : 1;
+    this.audio.play('heal'); this.ally.say('back', true);
+    this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 50, color: 0xffb060, speed: 2, up: 3, size: 0.4, life: 1, gravity: -1, jitter: 1 });
+    this.banner(this.world.nightTarget ? 'Night falls' : 'Dawn breaks', 'Rested: HP fully restored', 2.2);
+    this.save('rest');
+  }
+
   drinkPotion() {
     const p = this.player;
     if (p.potions <= 0 || p.dead || p.hp >= p.maxHp) return;
@@ -1393,6 +1419,7 @@ class Game {
     this.unlock('first');
     this.ach.slain = this.ach.slain || {}; this.ach.slain[e.type] = (this.ach.slain[e.type] || 0) + 1;
     this.questKill(e);
+    if (e.mimicOf) this.openChest(e.mimicOf, true);
     if (e.cfg.boss) this.unlock('boss');
     const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4) * (this.iron ? 1.5 : 1) * (this.daily?.mod.id === 'iron' ? 2 : 1));
     this.player.gold += gold;
@@ -1914,6 +1941,9 @@ class Game {
       this.ally.update(sdt);
       if (this.input.consume('potion')) this.drinkPotion();
       if (this.input.consume('lock')) this.toggleLock();
+      const bf = this.world.bonfire, nearB = bf && Math.hypot(this.player.pos.x - bf.x, this.player.pos.z - bf.z) < 3 && !this.player.dead && this.safeZone;
+      $('btn-rest').hidden = !nearB;
+      if (nearB && this.input.consume('rest')) this.rest();
       const m = this.world.merchant, nearM = Math.hypot(this.player.pos.x - m.x, this.player.pos.z - m.z) < 3.4 && !this.player.dead;
       $('btn-trade').hidden = !nearM;
       if (nearM && this.input.consume('trade')) this.openShop();

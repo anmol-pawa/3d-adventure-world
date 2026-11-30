@@ -468,6 +468,17 @@ export class World {
     m.position.set(12, this.flats[0].h - 0.05, 3); m.rotation.y = -Math.PI / 2 - 0.25;
     this.root.add(m);
     this.colliders.push({ x: 12, z: 3, r: 0.8 }, { x: 12 - 1.0, z: 3 + 0.3, r: 0.7 });
+    // rest bonfire in the plaza
+    const fire = new THREE.Group();
+    const logMat = new THREE.MeshStandardMaterial({ color: 0x4a2a18, flatShading: true });
+    for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.3, 5), logMat); l.rotation.set(Math.PI / 2, 0, (i / 4) * Math.PI); l.rotation.order = 'YXZ'; l.rotation.y = (i / 4) * Math.PI; l.position.y = 0.15; fire.add(l); }
+    for (let i = 0; i < 8; i++) { const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), new THREE.MeshStandardMaterial({ color: 0x7a7080, flatShading: true })); st.position.set(Math.cos(i / 8 * Math.PI * 2) * 0.8, 0.1, Math.sin(i / 8 * Math.PI * 2) * 0.8); fire.add(st); }
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 7), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    flame.position.y = 0.75; fire.add(flame);
+    const fl = new THREE.PointLight(0xff9040, 10, 10, 1.6); fl.position.y = 1.2; fire.add(fl);
+    fire.position.set(-11, this.flats[0].h - 0.05, -5); this.root.add(fire);
+    this.bonfire = { x: -11, z: -5, flame, light: fl };
+    this.colliders.push({ x: -11, z: -5, r: 0.9 });
     // safe-zone ring
     const ring = new THREE.Mesh(new THREE.RingGeometry(14.6, 15, 96), new THREE.MeshBasicMaterial({ color: 0x80e0ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = this.flats[0].h + 0.06; this.root.add(ring);
@@ -547,7 +558,7 @@ export class World {
 
   unlightAll() {
     for (const b of this.beacons) { b.lit = false; b.progress = 0; b.flame.visible = false; b.light.intensity = 0; b.runeMat.emissiveIntensity = 0; if (b.beam) b.beam.visible = false; }
-    this.restoreTarget = 0; this.restore = 0; this.applyPalette(0);
+    this.restoreTarget = 0; this.restore = 0; this.night = 0; this.nightTarget = 0; this.applyPalette(0);
   }
 
   applyPalette(t) {
@@ -558,6 +569,14 @@ export class World {
     this.scene.fog.density = lerp(a.density, b.density, t);
     this.hemi.intensity = lerp(a.hemi, b.hemi, t);
     this.sun.intensity = lerp(a.sun, b.sun, t);
+    // night: deepen everything toward midnight blue
+    const n = this.night || 0;
+    if (n > 0) {
+      const mid = new THREE.Color(0x070a1e);
+      u.top.value.lerp(mid, n * 0.85); u.mid.value.lerp(mid, n * 0.75); u.horizon.value.lerp(new THREE.Color(0x2a2a5a), n * 0.7);
+      this.scene.fog.color.lerp(new THREE.Color(0x10142a), n * 0.75);
+      this.hemi.intensity *= 1 - n * 0.55; this.sun.intensity *= 1 - n * 0.75;
+    }
   }
 
   update(dt, focus) {
@@ -570,10 +589,12 @@ export class World {
     this.sun.position.copy(focus).add(this.sunOffset);
     this.sun.target.position.copy(focus);
     this.flare.position.copy(focus).addScaledVector(this.skyUniforms.sunDir.value, 600);
+    if (Math.abs((this.night || 0) - (this.nightTarget || 0)) > 0.001) { this.night = (this.night || 0) + Math.sign(this.nightTarget - this.night) * Math.min(Math.abs(this.nightTarget - this.night), dt * 0.5); this.applyPalette(this.restore); }
     if (Math.abs(this.restore - this.restoreTarget) > 0.001) { this.restore += Math.sign(this.restoreTarget - this.restore) * Math.min(Math.abs(this.restoreTarget - this.restore), dt * 0.12); this.applyPalette(this.restore); }
     for (const r of this.relics) if (!r.taken) { r.gem.rotation.y += dt * 1.5; r.ring.rotation.x = this.time * 0.9; r.ring.rotation.y = this.time * 0.6; r.group.position.y = r.y + Math.sin(this.time * 2 + r.x) * 0.2; }
     for (const b of this.beacons) if (b.beam && b.beam.visible) b.beam.material.opacity = 0.22 + Math.sin(this.time * 2 + b.angle) * 0.06;
     this.altarCrystal.rotation.y += dt * 0.5;
+    if (this.bonfire) { this.bonfire.flame.scale.set(1 + Math.sin(this.time * 11) * 0.1, 1 + Math.sin(this.time * 7) * 0.2, 1); this.bonfire.light.intensity = 9 + Math.sin(this.time * 13) * 2 + (this.night || 0) * 10; }
     this.altarCrystal.position.y = 4.2 + Math.sin(this.time * 1.2) * 0.25;
     for (const b of this.beacons) {
       if (b.lit) {

@@ -17,5 +17,6 @@ export const ACHIEVEMENTS = [
   { id: 'dual', name: 'Two as One', desc: 'Wield dual blades.' },
   { id: 'chain10', name: 'Unbroken Chain', desc: 'Land 10 Skill Chains.' },
   { id: 'sky', name: 'Skyborne', desc: 'Glide up to a Sky Relic.' },
+  { id: 'mimic', name: 'Not a Chest', desc: 'Meet a Gilded Mimic.' },
   { id: 'lv20', name: 'Veteran', desc: 'Reach Lv 20.' },
 ];

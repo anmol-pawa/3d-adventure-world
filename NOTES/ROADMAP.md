@@ -63,5 +63,7 @@
 - [x] Sky Relic above the highest peak (+10% dmg, +20 HP, 300 gold), saved per floor, achievement
 - [x] Plunging strike: attack while gliding or >2 m up → dive (invulnerable), AoE on landing scaling with fall height
 - [x] Guarded chests (2 per floor): elite pack wakes on approach, hold to open after, gold + Rare+ weapon, saved
-- [ ] Mimic chests (rare): a chest that bites back
-- [ ] Rest bonfire at the merchant: sit to fully heal and pass time (day/night tint)
+- [x] Gilded Mimic: ~1 in 6 chests fights back (2.2× brute HP, 3× EXP), double gold on kill, achievement
+- [x] Rest bonfire in the plaza (G / button): full heal for hero + Seren, saves, toggles day/night tint (saved)
+- [ ] Night variety: more Wisps at night, glowing mushrooms, fireflies
+- [ ] Fishing spot by the shore (relaxing mini-game for gold/potions)
