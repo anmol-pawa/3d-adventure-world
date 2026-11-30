@@ -43,5 +43,5 @@
 - [x] Forge: fuse 3 blades of one rarity into the next (weakest three used, gold cost)
 - [x] Bestiary in Records: kills per enemy type, lore + tip, hidden until met
 - [ ] Boss Rush mode (unlocked after Floor 5): fight all floor bosses back to back
-- [ ] Frame-rate option (60 / 120) and a battery-saver particle cap
+- [x] Frame-rate option: Auto (up to 120) / 60 / 30 (needs on-device check)
 - [ ] Seren banter lines (floor arrival, low HP, boss phase) and a Seren-specific Sword Skill

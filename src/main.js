@@ -87,7 +87,13 @@ class Game {
     this.resetRun();
     this.clock = new THREE.Clock();
     this.fpsAcc = 0; this.fpsN = 0; this.frame = 0;
-    this.renderer.setAnimationLoop(() => this.tick());
+    this.fpsCap = store.get('fpsCap', 0); this.lastFrameT = 0;
+    this.renderer.setAnimationLoop((t) => {
+      // optional frame cap: skip display refreshes that arrive too soon (saves battery on 120 Hz screens)
+      if (this.fpsCap && t - this.lastFrameT < 1000 / this.fpsCap - 2) return;
+      this.lastFrameT = t;
+      this.tick();
+    });
     $('best').textContent = store.get('best', 0).toLocaleString();
     // inside the native iOS app (or an installed home-screen app) the "Add to Home Screen" tip is moot
     if (window.Capacitor?.isNativePlatform?.() || navigator.standalone) document.querySelector('#title .hint')?.remove();
@@ -182,6 +188,9 @@ class Game {
     };
     for (const k of ['calm', 'big', 'contrast']) tap($('opt-' + k), () => { this.settings[k] = !this.settings[k]; store.set(k, this.settings[k]); syncA11y(); });
     syncA11y();
+    const syncFps = () => { $('opt-fps').textContent = this.fpsCap ? `${this.fpsCap} fps` : 'Auto (up to 120)'; };
+    tap($('opt-fps'), () => { this.fpsCap = this.fpsCap === 0 ? 60 : this.fpsCap === 60 ? 30 : 0; store.set('fpsCap', this.fpsCap); syncFps(); });
+    syncFps();
     const syncHaptics = () => { $('opt-haptics').textContent = store.get('haptics', true) ? 'On' : 'Off'; };
     tap($('opt-haptics'), () => { store.set('haptics', !store.get('haptics', true)); syncHaptics(); this.vibrate(20); });
     syncHaptics();
