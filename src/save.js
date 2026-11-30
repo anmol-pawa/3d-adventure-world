@@ -1,4 +1,23 @@
-// Save slots in localStorage (persists in Safari, home-screen apps and the native WKWebView app).
+// Save slots in localStorage (Safari, home-screen apps, and the native app's WKWebView).
+// In the native iOS app every write is mirrored to Capacitor Preferences (UserDefaults),
+// which iOS never evicts, and hydrated back into localStorage at launch.
+import { Preferences } from '@capacitor/preferences';
+const native = () => !!window.Capacitor?.isNativePlatform?.();
+function mirror(key, value) {
+  if (!native()) return;
+  (value === null ? Preferences.remove({ key }) : Preferences.set({ key, value })).catch(() => {});
+}
+export async function hydrateFromNative() {
+  if (!native()) return;
+  try {
+    const { keys } = await Preferences.keys();
+    for (const key of keys) {
+      if (!key.startsWith('emberfall.')) continue;
+      const { value } = await Preferences.get({ key });
+      if (value !== null && localStorage.getItem(key) === null) localStorage.setItem(key, value);
+    }
+  } catch { /* fall back to whatever localStorage has */ }
+}
 const KEY = 'emberfall.slot.';
 export const SLOT_COUNT = 3;
 export const SAVE_VERSION = 1;
@@ -7,11 +26,13 @@ export function readSlot(i) {
   try { const raw = localStorage.getItem(KEY + i); if (!raw) return null; const d = JSON.parse(raw); return d && d.v ? d : null; } catch { return null; }
 }
 export function writeSlot(i, data) {
-  try { localStorage.setItem(KEY + i, JSON.stringify({ ...data, v: SAVE_VERSION, savedAt: Date.now() })); return true; } catch { return false; }
+  const json = JSON.stringify({ ...data, v: SAVE_VERSION, savedAt: Date.now() });
+  mirror(KEY + i, json);
+  try { localStorage.setItem(KEY + i, json); return true; } catch { return native(); }
 }
-export function deleteSlot(i) { try { localStorage.removeItem(KEY + i); } catch { /* ignore */ } }
+export function deleteSlot(i) { mirror(KEY + i, null); try { localStorage.removeItem(KEY + i); } catch { /* ignore */ } }
 export function lastSlot() { try { const v = localStorage.getItem('emberfall.lastSlot'); return v === null ? null : +v; } catch { return null; } }
-export function setLastSlot(i) { try { if (i === null) localStorage.removeItem('emberfall.lastSlot'); else localStorage.setItem('emberfall.lastSlot', String(i)); } catch { /* ignore */ } }
+export function setLastSlot(i) { mirror('emberfall.lastSlot', i === null ? null : String(i)); try { if (i === null) localStorage.removeItem('emberfall.lastSlot'); else localStorage.setItem('emberfall.lastSlot', String(i)); } catch { /* ignore */ } }
 
 export function fmtTime(sec) {
   sec = Math.floor(sec || 0);
@@ -42,4 +63,4 @@ export function importCode(code) {
     return d && d.v && d.floor ? d : null;
   } catch { return null; }
 }
-export function writeRaw(i, d) { try { localStorage.setItem('emberfall.slot.' + i, JSON.stringify(d)); return true; } catch { return false; } }
+export function writeRaw(i, d) { const json = JSON.stringify(d); mirror('emberfall.slot.' + i, json); try { localStorage.setItem('emberfall.slot.' + i, json); return true; } catch { return false; } }

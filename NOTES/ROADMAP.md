@@ -38,4 +38,4 @@
 - [x] Per-floor music moods (chord progression, pad brightness, sparkle octave)
 - [ ] Side quests from NPCs in each safe zone (hunt X, find lost item) with rewards
 - [ ] Photo mode (hide HUD, free camera, depth-of-field)
-- [ ] Native iCloud-friendly save storage via @capacitor/preferences in the iOS app
+- [x] Native app mirrors saves to Capacitor Preferences (UserDefaults, never evicted) and restores at launch — needs on-device verification

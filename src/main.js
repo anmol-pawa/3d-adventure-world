@@ -8,7 +8,7 @@ import { World, ISLAND_R } from './world.js';
 import { Player } from './player.js';
 import { Enemy, TELE } from './enemies.js';
 import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
-import { SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw } from './save.js';
+import { hydrateFromNative, SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw } from './save.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
@@ -27,7 +27,10 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const SKILL_GLYPH = { sweep: '◎', arc: '⌃', lance: '➶', cascade: '✦' };
 const store = {
   get(k, d) { try { const v = localStorage.getItem('emberfall.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('emberfall.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+  set(k, v) {
+    try { localStorage.setItem('emberfall.' + k, JSON.stringify(v)); } catch { /* private mode */ }
+    if (window.Capacitor?.isNativePlatform?.()) import('@capacitor/preferences').then(({ Preferences }) => Preferences.set({ key: 'emberfall.' + k, value: JSON.stringify(v) })).catch(() => {});
+  },
 };
 
 class Game {
@@ -1612,7 +1615,8 @@ class Game {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
+  await hydrateFromNative();
   try { new Game(); } catch (err) {
     console.error(err);
     document.body.insertAdjacentHTML('beforeend', `<div class="fatal">Couldn't start the game: ${err.message}</div>`);
