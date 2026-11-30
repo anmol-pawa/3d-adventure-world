@@ -10,6 +10,7 @@ import { Enemy, TELE } from './enemies.js';
 import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
 import { hydrateFromNative, SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw } from './save.js';
 import { ACHIEVEMENTS } from './achievements.js';
+import { BESTIARY } from './bestiary.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
 import { Companion, ALLY_NAME } from './companion.js';
@@ -1140,6 +1141,7 @@ class Game {
     this.dropLoot(e);
     this.gainExp(e.exp);
     this.unlock('first');
+    this.ach.slain = this.ach.slain || {}; this.ach.slain[e.type] = (this.ach.slain[e.type] || 0) + 1;
     this.questKill(e);
     if (e.cfg.boss) this.unlock('boss');
     const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4) * (this.iron ? 1.5 : 1) * (this.daily?.mod.id === 'iron' ? 2 : 1));
@@ -1181,6 +1183,9 @@ class Game {
   renderRecords() {
     const got = this.ach.got;
     $('tab-records').innerHTML = `<p class="empty-note">${Object.keys(got).length} / ${ACHIEVEMENTS.length} achievements · ${this.kills} Hollow slain · best combo ${this.maxCombo}</p>
+      <h3 class="rec-h">Bestiary</h3>
+      <div class="beasts">${BESTIARY.map((b) => { const n = (this.ach.slain || {})[b.type] || 0; return n ? `<div class="beast"><b>${b.name}</b><small>${n} slain</small><span>${b.lore}</span><em>${b.tip}</em></div>` : '<div class="beast unknown"><b>???</b><span>Not yet encountered.</span></div>'; }).join('')}</div>
+      <h3 class="rec-h">Achievements</h3>
       <div class="achlist">${ACHIEVEMENTS.map((a) => `<div class="ach ${got[a.id] ? 'got' : ''}"><i>${got[a.id] ? '★' : '☆'}</i><div><b>${a.name}</b><span>${a.desc}</span></div></div>`).join('')}</div>`;
   }
 

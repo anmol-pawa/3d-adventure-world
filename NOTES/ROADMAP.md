@@ -41,7 +41,7 @@
 - [x] Native app mirrors saves to Capacitor Preferences (UserDefaults, never evicted) and restores at launch — needs on-device verification
 - [x] Weather per floor: snowfall, petals, ash, star-glints (round soft particles)
 - [x] Forge: fuse 3 blades of one rarity into the next (weakest three used, gold cost)
-- [ ] Bestiary tab in Records: enemies met/slain, lore line, weaknesses
+- [x] Bestiary in Records: kills per enemy type, lore + tip, hidden until met
 - [ ] Boss Rush mode (unlocked after Floor 5): fight all floor bosses back to back
 - [ ] Frame-rate option (60 / 120) and a battery-saver particle cap
 - [ ] Seren banter lines (floor arrival, low HP, boss phase) and a Seren-specific Sword Skill
