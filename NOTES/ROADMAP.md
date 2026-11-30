@@ -37,5 +37,5 @@
 - [ ] Dual blades class (late unlock) with its own skill
 - [x] Per-floor music moods (chord progression, pad brightness, sparkle octave)
 - [ ] Side quests from NPCs in each safe zone (hunt X, find lost item) with rewards
-- [ ] Photo mode (hide HUD, free camera, depth-of-field)
+- [x] Photo mode: frozen world, hidden HUD, orbit + zoom camera
 - [x] Native app mirrors saves to Capacitor Preferences (UserDefaults, never evicted) and restores at launch — needs on-device verification

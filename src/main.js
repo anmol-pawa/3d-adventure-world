@@ -155,6 +155,8 @@ class Game {
     tap($('btn-resume'), () => this.resume());
     tap($('btn-save'), () => { this.save('manual'); });
     tap($('btn-shop-close'), () => this.closeShop());
+    tap($('btn-photo'), () => this.enterPhoto());
+    tap($('btn-photo-exit'), () => this.exitPhoto());
     tap($('btn-quit'), () => { this.save('quit'); this.toTitle(); });
     document.querySelectorAll('#pause .tabs button').forEach((b) => tap(b, () => this.menuTab(b.dataset.tab)));
     tap($('opt-quality'), () => { this.quality = this.quality === 'high' ? 'battery' : 'high'; store.set('quality', this.quality); this.resize(); });
@@ -251,6 +253,19 @@ class Game {
     else if (this.floorTime === 0 && this.tier === 0) this.briefing();
     else this.banner(`Floor ${this.floor}`, this.world.theme.name, 2);
   }
+  // ---------- photo mode: frozen world, free orbit camera, no HUD
+  enterPhoto() {
+    this.state = 'photo'; this.show(null);
+    document.body.classList.add('photo'); document.body.classList.remove('in-game');
+    this.photoZoom = this.camDist; this.input.reset();
+    $('photo-bar').hidden = false; clearTimeout(this.photoT);
+    this.photoT = setTimeout(() => $('photo-bar').classList.add('dim'), 2500);
+  }
+  exitPhoto() {
+    document.body.classList.remove('photo'); $('photo-bar').hidden = true; $('photo-bar').classList.remove('dim');
+    this.state = 'paused'; this.show('pause'); this.renderMenu();
+  }
+
   briefing() {
     const t = this.world.theme, el = $('briefing');
     const ally = this.floor === 2 ? `<p class="ally-line"><b>${ALLY_NAME}:</b> "You looked lonely up there. I'll watch your back. Call it a switch when you need me."</p>` : '';
@@ -1254,7 +1269,7 @@ class Game {
   }
 
   // ---------- per-frame updates
-  updateCamera(dt) {
+  updateCamera(dt, photo = false) {
     const p = this.player, inp = this.input;
     const lookActive = Math.abs(inp.look.dx) + Math.abs(inp.look.dy) > 0;
     const sens = this.settings.sens;
@@ -1270,7 +1285,7 @@ class Game {
     } else if (this.lookIdle > 1.2 && speed > 2 && !p.attack) this.camYaw = angleDamp(this.camYaw, p.yaw + Math.PI, 0.9, dt);
     const bossNear = this.boss && !this.boss.dead && this.boss.pos.distanceTo(p.pos) < 30;
     const targetDist = (bossNear ? 13 : 9.5) + (this.portrait ? 2.5 : 0);
-    this.camDist = damp(this.camDist, targetDist, 2, dt);
+    if (!photo) this.camDist = damp(this.camDist, targetDist, 2, dt);
     const tgt = new THREE.Vector3(p.pos.x, p.pos.y + 1.6, p.pos.z);
     this.camTarget.x = damp(this.camTarget.x, tgt.x, 12, dt);
     this.camTarget.z = damp(this.camTarget.z, tgt.z, 12, dt);
@@ -1550,12 +1565,19 @@ class Game {
       this.camYaw += dt * 0.08;
       this.player.animate(dt, 0, this);
     }
-    if (this.state !== 'paused') {
+    if (this.state !== 'paused' && this.state !== 'photo') {
       this.world.update(dt, this.player.pos);
       this.fx.update(dt);
       this.shockwaves.update(dt);
     }
-    this.updateCamera(this.state === 'paused' ? 0 : dt);
+    if (this.state === 'photo') {
+      this.input.poll();
+      // the joystick zooms in photo mode
+      this.photoZoom = clamp(this.photoZoom - this.input.move.y * dt * 8, 3, 22);
+      this.camDist = this.photoZoom;
+      this.lookIdle = -1e9;
+      this.updateCamera(dt, true);
+    } else this.updateCamera(this.state === 'paused' ? 0 : dt);
     this.dmg.update(dt);
     if (this.state === 'playing' || this.state === 'paused') this.plates.update(this.enemies, this.player.pos); else this.plates.clear();
     this.updateHUD();
