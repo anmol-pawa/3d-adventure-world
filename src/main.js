@@ -12,6 +12,7 @@ import { SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmt
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
 import { Companion, ALLY_NAME } from './companion.js';
+import { SHOP } from './shop.js';
 import { rollWeapon, dropChance, rarityOf, RARITIES, STARTER } from './loot.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -144,6 +145,7 @@ class Game {
     tap($('btn-pause'), () => this.pause());
     tap($('btn-resume'), () => this.resume());
     tap($('btn-save'), () => { this.save('manual'); });
+    tap($('btn-shop-close'), () => this.closeShop());
     tap($('btn-quit'), () => { this.save('quit'); this.toTitle(); });
     document.querySelectorAll('#pause .tabs button').forEach((b) => tap(b, () => this.menuTab(b.dataset.tab)));
     tap($('opt-quality'), () => { this.quality = this.quality === 'high' ? 'battery' : 'high'; store.set('quality', this.quality); this.resize(); });
@@ -165,7 +167,7 @@ class Game {
     window.addEventListener('keydown', (e) => { if (this.state === 'title' && $('title').classList.contains('show') && (e.code === 'Enter')) { this.audio.unlock(); this.showSlots(); } });
   }
 
-  show(id) { for (const s of ['title', 'slots', 'pause', 'gameover', 'victory', 'boons']) $(s).classList.toggle('show', s === id); document.body.classList.toggle('in-game', id === null); }
+  show(id) { for (const s of ['title', 'slots', 'pause', 'gameover', 'victory', 'boons', 'shop']) $(s).classList.toggle('show', s === id); document.body.classList.toggle('in-game', id === null); }
 
   banner(text, sub = '', dur = 2.2) {
     const b = $('banner');
@@ -236,6 +238,7 @@ class Game {
     return {
       name: p.name, floor: this.floor, level: p.level, exp: p.exp, hp: Math.ceil(p.hp), maxHp: p.maxHp, ember: p.ember,
       stats: { damageMul: p.damageMul, speedMul: p.speedMul, dashCdMul: p.dashCdMul, emberMul: p.emberMul, lifesteal: p.lifesteal, revive: p.revive, flameWave: p.flameWave, armor: p.armor, ignite: p.ignite },
+      gold: p.gold, potions: p.potions, upgrades: p.upgrades,
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
@@ -250,6 +253,7 @@ class Game {
     p.maxHp = d.maxHp || 100; p.hp = Math.max(1, Math.min(p.maxHp, d.hp || p.maxHp)); p.ember = d.ember || 0;
     Object.assign(p, d.stats || {});
     p.boons = d.boons || []; p.skillSlots = d.skillSlots || ['sweep', null];
+    p.gold = d.gold || 0; p.potions = d.potions ?? 1; p.upgrades = d.upgrades || {};
     p.mastery = d.mastery || {}; p.inventory = d.inventory || []; p.equip(d.weapon || { ...STARTER });
     (d.beacons || []).forEach((lit, i) => { if (lit && this.world.beacons[i]) this.world.lightBeacon(i); });
     this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
@@ -270,7 +274,7 @@ class Game {
 
   save(reason = 'auto') {
     if (this.slot === null || this.player.dead) return false;
-    if (!(this.state === 'playing' || this.state === 'paused' || this.state === 'boon' || this.state === 'victory')) return false;
+    if (!(this.state === 'playing' || this.state === 'paused' || this.state === 'boon' || this.state === 'victory' || this.state === 'shop')) return false;
     const ok = writeSlot(this.slot, this.snapshot());
     setLastSlot(this.slot);
     this.saveTimer = 30;
@@ -356,6 +360,8 @@ class Game {
       <div><span>Damage taken</span><b>−${Math.round(p.armor * 100)}%</b></div>
       <div><span>Beacons</span><b>${this.tier} / 3</b></div>
       <div><span>Relics</span><b>${this.relicsFound} / ${this.world.relics.length}</b></div>
+      <div><span>Gold</span><b>${p.gold.toLocaleString()}</b></div>
+      <div><span>Potions</span><b>${p.potions} / 5</b></div>
       <div><span>Play time</span><b>${fmtTime(this.runTime)}</b></div>
     </div>
     <div class="boonlist">${p.boons.length ? p.boons.map((b) => `<span>${b}</span>`).join('') : '<em>No boons yet. Light a beacon to earn one.</em>'}</div>`;
@@ -384,14 +390,14 @@ class Game {
       return `<div class="gear ${equipped ? 'equipped' : ''}" style="--rc:${r.css}" data-uid="${w.uid}">
         <div class="g-name"><b>${esc(w.name)}</b><small>${r.name}${equipped ? ' · Equipped' : ''}</small></div>
         <div class="g-stats"><span>ATK +${w.atk}% ${diff('atk')}</span><span>Crit +${w.crit}% ${diff('crit')}</span><span>Skill CD −${w.cdr}% ${diff('cdr')}</span></div>
-        ${equipped ? '' : '<div class="g-act"><button data-a="eq">Equip</button><button data-a="drop">Discard</button></div>'}
+        ${equipped ? '' : '<div class="g-act"><button data-a="eq">Equip</button><button data-a="drop">Scrap +${this.scrapValue(w)}g</button></div>'}
       </div>`;
     };
     el.innerHTML = card(p.weapon, true) + (p.inventory.length ? `<div class="gear-list">${p.inventory.map((w) => card(w, false)).join('')}</div>` : '<p class="empty-note">No spare weapons yet. Hollow sometimes drop blades, and floor bosses always do.</p>') + `<p class="empty-note">Bag ${p.inventory.length} / 12</p>`;
     el.querySelectorAll('.gear[data-uid]').forEach((g) => {
       const w = p.inventory.find((x) => x.uid === g.dataset.uid); if (!w) return;
       g.querySelector('[data-a=eq]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); if (p.weapon.uid !== 'starter') p.inventory.push(p.weapon); p.equip(w); this.audio.play('ui'); this.renderEquipment(); };
-      g.querySelector('[data-a=drop]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); this.score += 100; this.audio.play('ui'); this.renderEquipment(); };
+      g.querySelector('[data-a=drop]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); p.gold += this.scrapValue(w); this.audio.play('pickup'); this.renderEquipment(); };
     });
   }
 
@@ -750,7 +756,7 @@ class Game {
       L.g.rotation.y += dt * 1.5; L.blade.position.y = 0.8 + Math.sin(L.t * 3) * 0.15;
       if (L.t > 0.6 && Math.hypot(p.pos.x - L.g.position.x, p.pos.z - L.g.position.z) < 1.6 && !p.dead) {
         const r = rarityOf(L.w);
-        if (p.inventory.length >= 12) { this.score += 200; this.banner('Bag full', `${L.w.name} broken down for 200 points`, 1.6); }
+        if (p.inventory.length >= 12) { p.gold += this.scrapValue(L.w); this.banner('Bag full', `${L.w.name} scrapped for ${this.scrapValue(L.w)} gold`, 1.6); }
         else { p.inventory.push(L.w); this.lootToast(L.w); }
         this.audio.play(L.w.rarity === 'common' ? 'pickup' : 'heal');
         this.fx.emit(L.g.position.x, L.g.position.y + 1, L.g.position.z, { count: 40, color: r.color, speed: 5, up: 3, size: 0.4, life: 0.6, gravity: 3 });
@@ -759,6 +765,41 @@ class Game {
         this.save('loot');
       }
     }
+  }
+
+  scrapValue(w) { return Math.round((20 + w.atk * 2) * ({ common: 1, rare: 2, epic: 4, legendary: 8 }[w.rarity] || 1)); }
+
+  // ---------- merchant
+  openShop() {
+    this.state = 'shop'; this.show('shop'); this.renderShop();
+  }
+  renderShop() {
+    const p = this.player;
+    $('shop-gold').textContent = `${p.gold.toLocaleString()} gold`;
+    const box = $('shop-items'); box.innerHTML = '';
+    for (const it of SHOP) {
+      const price = it.price(this), ok = p.gold >= price && it.can(this);
+      const owned = it.id === 'potion' ? ` (${p.potions}/5)` : (it.id === 'whet' || it.id === 'charm') ? ` · bought ${p.upgrades[it.id] || 0}` : '';
+      const el = document.createElement('div');
+      el.className = 'ware' + (ok ? '' : ' off');
+      el.innerHTML = `<i>${it.icon}</i><div><b>${it.name}${owned}</b><span>${it.desc}</span></div><button ${ok ? '' : 'disabled'}>${price}g</button>`;
+      el.querySelector('button').onclick = () => {
+        if (p.gold < price || !it.can(this)) return;
+        p.gold -= price; it.buy(this); this.audio.play('pickup'); this.renderShop(); this.save('shop');
+      };
+      box.appendChild(el);
+    }
+  }
+  closeShop() { this.state = 'playing'; this.show(null); this.input.reset(); this.clock.getDelta(); }
+
+  drinkPotion() {
+    const p = this.player;
+    if (p.potions <= 0 || p.dead || p.hp >= p.maxHp) return;
+    p.potions--; const heal = Math.round(p.maxHp * 0.5);
+    p.hp = Math.min(p.maxHp, p.hp + heal);
+    this.audio.play('heal');
+    this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2, p.pos.z), '+' + heal, 'heal');
+    this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 40, color: 0x60ff9a, speed: 3, up: 4, size: 0.4, life: 0.8, gravity: -1, jitter: 0.8 });
   }
 
   lootToast(w) {
@@ -786,6 +827,8 @@ class Game {
     this.audio.play('shatter'); this.shake(e.cfg.boss ? 2 : 0.3);
     this.dropLoot(e);
     this.gainExp(e.exp);
+    const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4));
+    this.player.gold += gold;
     if (e.cfg.boss) {
       this.hitstop = 0.4;
       this.gateT = 2.5;
@@ -935,7 +978,8 @@ class Game {
         const roaming = this.enemies.filter((e) => !e.dead && !e.trial).length;
         if (roaming < cap) {
           const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 8;
-          const cx = p.pos.x + Math.cos(a) * r, cz = p.pos.z + Math.sin(a) * r;
+          let cx = p.pos.x + Math.cos(a) * r, cz = p.pos.z + Math.sin(a) * r;
+          const dc = Math.hypot(cx, cz); if (dc < 22) { cx *= 22 / Math.max(dc, 0.1); cz *= 22 / Math.max(dc, 0.1); }
           const n = 1 + Math.floor(Math.random() * (2 + this.tier));
           for (let k = 0; k < n; k++) {
             const roll = Math.random();
@@ -1055,8 +1099,18 @@ class Game {
     }
   }
 
+  get safeZone() { return !(this.boss && !this.boss.dead) && !this.trial; }
+
   separateEnemies() {
     const es = this.enemies;
+    if (this.safeZone) {
+      // the altar plaza is a haven: Hollow can't step inside
+      for (const e of es) {
+        if (e.dead) continue;
+        const d = Math.hypot(e.pos.x, e.pos.z), R = 15 + e.radius;
+        if (d < R && d > 0.01) { e.pos.x *= R / d; e.pos.z *= R / d; }
+      }
+    }
     for (let i = 0; i < es.length; i++) {
       const a = es[i]; if (a.dead) continue;
       for (let j = i + 1; j < es.length; j++) {
@@ -1138,6 +1192,9 @@ class Game {
     $('btn-nova').style.setProperty('--charge', String(p.ember / p.maxEmber));
     $('btn-dash').style.setProperty('--cd', String(p.dashCd / (0.75 * p.dashCdMul)));
     $('score').textContent = Math.round(this.score).toLocaleString();
+    $('gold').textContent = `${this.player.gold.toLocaleString()} g`;
+    $('btn-potion').querySelector('b').textContent = this.player.potions;
+    $('btn-potion').classList.toggle('empty', this.player.potions <= 0);
     $('relics').textContent = `◆ ${this.relicsFound} / ${this.world.relics.length}`;
     const c = $('combo');
     if (this.combo >= 3) { c.classList.add('show'); c.querySelector('b').textContent = this.combo; } else c.classList.remove('show');
@@ -1206,6 +1263,10 @@ class Game {
         if (this.enemies[i].update(sdt)) { this.enemies[i].dispose(); this.enemies.splice(i, 1); }
       }
       this.ally.update(sdt);
+      if (this.input.consume('potion')) this.drinkPotion();
+      const m = this.world.merchant, nearM = Math.hypot(this.player.pos.x - m.x, this.player.pos.z - m.z) < 3.4 && !this.player.dead;
+      $('btn-trade').hidden = !nearM;
+      if (nearM && this.input.consume('trade')) this.openShop();
       this.separateEnemies();
       this.updateProjectiles(sdt);
       this.updatePickups(sdt);

@@ -254,3 +254,22 @@ body.lefty #btn-nova svg { transform: scaleX(-1) rotate(-90deg); }
 #ally .bar > div { background: linear-gradient(90deg, #20b0a0, #70f0d0); }
 #ally.down { opacity: .45; }
 .dmg.switch { font-size: 20px; font-style: italic; letter-spacing: 2px; color: #7fffe0; text-shadow: 0 2px 0 #024, 0 0 12px #2fd; }
+
+/* ---- merchant + potions ---- */
+#gold { font-size: 11px; font-weight: 700; color: #ffd27a; text-shadow: 0 1px 3px #000; }
+#btn-potion { pointer-events: auto; position: relative; width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(120,255,170,.4); background: var(--panel); color: #80ffb0; font-size: 18px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); padding: 0; }
+#btn-potion b { position: absolute; right: -4px; bottom: -4px; font-size: 10px; min-width: 16px; height: 16px; border-radius: 8px; background: #1a6a3a; color: #fff; display: grid; place-items: center; }
+#btn-potion.empty { opacity: .4; }
+.pill-btn { position: absolute; left: 50%; bottom: calc(80px + var(--sab)); transform: translateX(-50%); pointer-events: auto; font: inherit; font-weight: 800; font-size: 14px; padding: 12px 22px; border-radius: 999px; border: none; color: #2a0e00; background: linear-gradient(180deg, #ffd890, #ffa040); box-shadow: 0 6px 20px rgba(255,150,60,.5); animation: pulse2 1.6s infinite; }
+@keyframes pulse2 { 50% { box-shadow: 0 6px 30px rgba(255,190,90,.8); } }
+#shop-gold { font-size: 15px; font-weight: 800; color: #ffd27a; }
+#shop-items { display: grid; grid-template-columns: 1fr; gap: 8px; width: min(720px, 100%); }
+@media (min-width: 640px) { #shop-items { grid-template-columns: 1fr 1fr; } }
+.ware { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--panel); text-align: left; border: 1px solid rgba(255,210,150,.2); }
+.ware i { font-style: normal; font-size: 22px; width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, rgba(255,180,90,.35), transparent 70%); }
+.ware > div { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.ware b { font-size: 14px; } .ware span { font-size: 11px; opacity: .85; line-height: 1.3; }
+.screen .ware button { min-width: 0; padding: 8px 14px; font-size: 13px; flex: none; background: linear-gradient(180deg, #ffd890, #ffa040); color: #2a0e00; border: none; }
+.screen .ware button:disabled { background: rgba(255,255,255,.1); color: rgba(255,255,255,.4); }
+.ware.off { opacity: .75; }
+@media (max-height: 430px) { h2 { font-size: 22px; } .screen { gap: 8px; } }

@@ -148,6 +148,7 @@ export class Player {
     this.skillSlots = ['sweep', null]; this.skillCd = {};
     this.mastery = {}; // skill id -> uses
     this.weapon = { ...STARTER }; this.inventory = [];
+    this.gold = 0; this.potions = 1; this.upgrades = {};
   }
 
   masteryRank(id) { return Math.min(5, Math.floor((this.mastery[id] || 0) / 8)); }

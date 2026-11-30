@@ -24,6 +24,7 @@
   <div id="hud">
     <div id="stats">
       <button id="btn-pause" aria-label="Pause">❚❚</button>
+      <button id="btn-potion" data-action="potion" aria-label="Drink a healing draught">✚<b>1</b></button>
       <div class="bars">
         <div id="hero-tag">Wanderer  Lv 1</div>
         <div class="bar hp"><div id="hp-fill"></div><span id="hp-text">100 / 100</span></div>
@@ -40,6 +41,7 @@
     <div id="topright">
       <canvas id="minimap"></canvas>
       <div id="score">0</div>
+      <div id="gold"></div>
       <div id="relics"></div>
       <div id="fps"></div>
     </div>
@@ -51,6 +53,7 @@
     <div id="skill-callout"></div>
     <div id="save-ind"></div>
     <div id="loot-toast"></div>
+    <button id="btn-trade" class="pill-btn" data-action="trade" hidden>Trade with the merchant</button>
   </div>
 
   <!-- Touch controls -->
@@ -89,6 +92,12 @@
     <h2>Choose a save slot</h2>
     <div id="slot-list"></div>
     <button id="btn-slots-back">Back</button>
+  </section>
+  <section id="shop" class="screen">
+    <h2 class="gold">Merchant</h2>
+    <div id="shop-gold"></div>
+    <div id="shop-items"></div>
+    <button id="btn-shop-close" class="primary">Leave</button>
   </section>
   <section id="pause" class="screen menu">
     <div class="menu-head"><b id="m-name"></b><span id="m-floor"></span></div>

@@ -42,6 +42,17 @@ await page.keyboard.press('KeyI'); await page.waitForTimeout(400);
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 await G(() => window.__game.menuTab('skills')); await page.waitForTimeout(150); await shot('05-menu-skills');
 await click('#btn-resume');
+// merchant: walk up, trade, buy, drink a potion
+await G(() => { const g = window.__game, m = g.world.merchant; g.player.gold = 2000; g.player.hp = 10; g.player.pos.set(m.x - 2, g.world.height(m.x - 2, m.z), m.z); });
+await page.waitForFunction(() => !document.getElementById('btn-trade').hidden, null, { timeout: 30000 });
+await shot('05c-merchant');
+await page.keyboard.press('KeyF'); await page.waitForTimeout(300);
+await shot('05d-shop');
+await click('#shop-items .ware:nth-child(1) button'); await click('#shop-items .ware:nth-child(3) button');
+await click('#btn-shop-close'); await page.waitForTimeout(100);
+const hpBefore = await G(() => window.__game.player.hp);
+await page.keyboard.press('KeyH'); await page.waitForTimeout(300);
+results.shop = await G((hb) => { const p = window.__game.player; return { gold: p.gold, potions: p.potions, whet: p.upgrades.whet, healed: p.hp > hb }; }, hpBefore);
 // beacon + boon + relic, then manual save
 await G(() => { const g = window.__game; g.world.lightBeacon(0); g.offerBoons(); });
 await page.waitForTimeout(300);

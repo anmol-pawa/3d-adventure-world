@@ -360,6 +360,31 @@ export class World {
     this.altarCrystal.position.y = 4.2;
     this.altarCrystal.castShadow = true;
     g.add(this.altarCrystal);
+    // the merchant: a hooded trader with a lantern, on the altar plaza
+    const m = new THREE.Group();
+    const robe = new THREE.MeshStandardMaterial({ color: 0x6a4a2a, flatShading: true, roughness: 0.9 });
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.8, 8), robe); body.position.y = 0.9; m.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), robe); head.position.y = 1.95; m.add(head);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshStandardMaterial({ color: 0x080608 })); face.position.set(0, 1.92, 0.12); m.add(face);
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.0, 0.5), new THREE.MeshStandardMaterial({ color: 0x8a6a3a, flatShading: true })); pack.position.set(0, 1.3, -0.45); m.add(pack);
+    const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffc060, emissiveIntensity: 4 }));
+    lantern.position.set(0.55, 1.3, 0.35); m.add(lantern);
+    const ll = new THREE.PointLight(0xffc070, 8, 8, 1.6); ll.position.copy(lantern.position); m.add(ll);
+    // little stall
+    const stall = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 0.8), new THREE.MeshStandardMaterial({ color: 0x7a5434, flatShading: true }));
+    stall.position.set(0, 0.4, 1.1); m.add(stall);
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 1.4), new THREE.MeshStandardMaterial({ color: 0xc04a3a, flatShading: true }));
+    awn.position.set(0, 2.5, 0.8); awn.rotation.x = 0.25; m.add(awn);
+    m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.merchant = { x: 12, z: 3, group: m };
+    m.position.set(12, this.flats[0].h - 0.05, 3); m.rotation.y = -Math.PI / 2 - 0.25;
+    this.root.add(m);
+    this.colliders.push({ x: 12, z: 3, r: 0.8 }, { x: 12 - 1.0, z: 3 + 0.3, r: 0.7 });
+    // safe-zone ring
+    const ring = new THREE.Mesh(new THREE.RingGeometry(14.6, 15, 96), new THREE.MeshBasicMaterial({ color: 0x80e0ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = this.flats[0].h + 0.06; this.root.add(ring);
+    this.safeRing = ring;
+
     g.position.y = this.flats[0].h - 0.9;
     this.altar = g;
     this.root.add(g);
