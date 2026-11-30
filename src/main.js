@@ -1054,8 +1054,38 @@ class Game {
     $('quest-line').textContent = questLine(q);
   }
 
+  // Forge: three blades of one rarity become one of the next rarity (weakest three are used)
+  renderForge() {
+    const p = this.player, el = $('forge-panel'); el.innerHTML = '';
+    const rows = [];
+    for (let ri = 0; ri < RARITIES.length - 1; ri++) {
+      const same = p.inventory.filter((w) => w.rarity === RARITIES[ri].id);
+      if (same.length < 3) continue;
+      const cost = 100 * (ri + 1) * this.floor, ok = p.gold >= cost;
+      rows.push({ ri, same, cost, ok });
+    }
+    if (!rows.length) { el.innerHTML = '<p class="empty-note">Forge: bring 3 spare blades of the same rarity to fuse them into a stronger one.</p>'; return; }
+    for (const r of rows) {
+      const from = RARITIES[r.ri], to = RARITIES[r.ri + 1];
+      const row = document.createElement('div'); row.className = 'ware forge';
+      row.innerHTML = `<i>⚒</i><div><b>Forge: 3 <span style="color:${from.css}">${from.name}</span> → 1 <span style="color:${to.css}">${to.name}</span></b><span>Uses your 3 weakest ${from.name.toLowerCase()} blades.</span></div><button ${r.ok ? '' : 'disabled'}>${r.cost}g</button>`;
+      row.querySelector('button').onclick = () => {
+        if (p.gold < r.cost) return;
+        const used = [...r.same].sort((a, b) => a.atk - b.atk).slice(0, 3);
+        p.inventory = p.inventory.filter((w) => !used.includes(w));
+        p.gold -= r.cost;
+        const w = rollWeapon(this.floor, { rarity: r.ri + 1 });
+        p.inventory.push(w); this.lootToast(w);
+        this.audio.play('slam'); this.audio.play('heal'); this.shake(0.3);
+        this.renderShop(); this.save('forge');
+      };
+      el.appendChild(row);
+    }
+  }
+
   renderShop() {
     this.renderQuest();
+    this.renderForge();
     const p = this.player;
     $('shop-gold').textContent = `${p.gold.toLocaleString()} gold`;
     const box = $('shop-items'); box.innerHTML = '';

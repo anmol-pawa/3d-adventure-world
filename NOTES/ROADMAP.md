@@ -40,7 +40,7 @@
 - [x] Photo mode: frozen world, hidden HUD, orbit + zoom camera
 - [x] Native app mirrors saves to Capacitor Preferences (UserDefaults, never evicted) and restores at launch — needs on-device verification
 - [x] Weather per floor: snowfall, petals, ash, star-glints (round soft particles)
-- [ ] Forge at the merchant: fuse 3 weapons of one rarity into one of the next rarity
+- [x] Forge: fuse 3 blades of one rarity into the next (weakest three used, gold cost)
 - [ ] Bestiary tab in Records: enemies met/slain, lore line, weaknesses
 - [ ] Boss Rush mode (unlocked after Floor 5): fight all floor bosses back to back
 - [ ] Frame-rate option (60 / 120) and a battery-saver particle cap

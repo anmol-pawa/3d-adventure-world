@@ -24,11 +24,12 @@ export const CLASS_NAMES = { sword: 'Sword', rapier: 'Rapier', greatsword: 'Grea
 
 export const rarityOf = (w) => RARITIES.find((r) => r.id === w.rarity) || RARITIES[0];
 
-export function rollWeapon(floor, { minRarity = 0, luck = 0 } = {}) {
+export function rollWeapon(floor, { minRarity = 0, luck = 0, rarity = null } = {}) {
   const rand = mulberry32((Math.random() * 2 ** 31) | 0);
   const weights = RARITIES.map((r, i) => (i < minRarity ? 0 : r.weight * (i > 0 ? 1 + luck + floor * 0.15 : 1)));
   let x = rand() * weights.reduce((a, b) => a + b, 0), ri = 0;
   while (x > weights[ri]) { x -= weights[ri]; ri++; }
+  if (rarity !== null) ri = rarity;
   const r = RARITIES[ri];
   const pick = (a) => a[Math.floor(rand() * a.length)];
   const atk = Math.round((6 + floor * 7) * r.mult * (0.8 + rand() * 0.4));
