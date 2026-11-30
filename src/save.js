@@ -64,3 +64,8 @@ export function importCode(code) {
   } catch { return null; }
 }
 export function writeRaw(i, d) { const json = JSON.stringify(d); mirror('emberfall.slot.' + i, json); try { localStorage.setItem('emberfall.slot.' + i, json); return true; } catch { return false; } }
+
+// small JPEG of the scene at save time, shown on the slot card
+export function writeThumb(i, dataUrl) { mirror('emberfall.thumb.' + i, dataUrl); try { localStorage.setItem('emberfall.thumb.' + i, dataUrl); } catch { /* storage full: skip thumbnail */ } }
+export function readThumb(i) { try { return localStorage.getItem('emberfall.thumb.' + i); } catch { return null; } }
+export function deleteThumb(i) { mirror('emberfall.thumb.' + i, null); try { localStorage.removeItem('emberfall.thumb.' + i); } catch { /* ignore */ } }

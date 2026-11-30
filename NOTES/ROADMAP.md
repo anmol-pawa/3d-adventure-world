@@ -50,6 +50,6 @@
 - [x] Settings: touch button size + opacity sliders
 - [x] Onboarding: tutorial hints ring the button being taught
 - [x] Boss intro: camera swoop + guardian name card, controls hidden, hero protected
-- [ ] Save slot thumbnails (small snapshot of where you saved)
+- [x] Save slot thumbnails (192×108 JPEG captured right after render, ~5 KB)
 - [ ] Enemy death polish: obsidian shards that tumble and fade instead of a shrink
 - [ ] Tooltips: long-press a boon/skill/weapon for full details

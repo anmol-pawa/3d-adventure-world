@@ -405,3 +405,7 @@ body.calm .act.teach { animation: none; box-shadow: 0 0 0 4px rgba(255,200,120,.
 #bosscard b { font-size: clamp(28px, 6vw, 54px); font-weight: 900; color: #fff1e0; text-shadow: 0 0 24px #f40, 0 4px 0 #400; text-transform: uppercase; }
 #bosscard span { font-size: 13px; font-style: italic; opacity: .85; text-shadow: 0 1px 3px #000; }
 body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important; pointer-events: none !important; }
+
+.slot-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,210,150,.25); display: block; max-width: 100%; }
+@media (max-height: 430px) { .slot-thumb { aspect-ratio: 16 / 6; } }
+.slot-actions { flex-wrap: wrap; } .screen .slot-actions button.primary { flex-basis: 100%; }

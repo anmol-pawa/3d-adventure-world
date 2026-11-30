@@ -8,7 +8,7 @@ import { World, ISLAND_R } from './world.js';
 import { Player } from './player.js';
 import { Enemy, TELE } from './enemies.js';
 import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
-import { hydrateFromNative, SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw } from './save.js';
+import { hydrateFromNative, SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw, writeThumb, readThumb, deleteThumb } from './save.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BESTIARY } from './bestiary.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
@@ -357,6 +357,7 @@ class Game {
     if (this.slot === null || this.player.dead) return false;
     if (!(this.state === 'playing' || this.state === 'paused' || this.state === 'boon' || this.state === 'victory' || this.state === 'shop')) return false;
     const ok = writeSlot(this.slot, this.snapshot());
+    this.wantThumb = this.slot; // captured right after the next frame renders
     setLastSlot(this.slot);
     this.saveTimer = 30;
     const el = $('save-ind');
@@ -411,8 +412,8 @@ class Game {
       const card = document.createElement('div');
       card.className = 'slot' + (d ? '' : ' empty');
       if (d) {
-        const theme = themeFor(d.floor || 1);
-        card.innerHTML = `<div class="slot-top"><b>${esc(d.name)}</b><span>${d.iron ? '<em class="iron-badge">IRON</em> ' : ''}Lv ${d.level}</span></div>
+        const theme = themeFor(d.floor || 1), thumb = readThumb(i);
+        card.innerHTML = `${thumb ? `<img class="slot-thumb" src="${thumb}" alt="Where ${esc(d.name)} last saved">` : ''}<div class="slot-top"><b>${esc(d.name)}</b><span>${d.iron ? '<em class="iron-badge">IRON</em> ' : ''}Lv ${d.level}</span></div>
           <div class="slot-floor">Floor ${d.floor} · ${theme.name}</div>
           <div class="slot-meta"><span>${(d.beacons || []).filter(Boolean).length}/3 beacons</span><span>${fmtTime(d.runTime)}</span><span>${fmtAgo(d.savedAt)}</span></div>
           <div class="slot-actions"><button class="primary" data-a="load">Continue</button><button data-a="exp">Export</button><button data-a="del">Delete</button></div>`;
@@ -420,7 +421,7 @@ class Game {
         card.querySelector('[data-a=exp]').onclick = () => this.showCode(exportCode(i), d.name);
         const del = card.querySelector('[data-a=del]');
         del.onclick = () => {
-          if (del.dataset.armed) { deleteSlot(i); if (lastSlot() === i) setLastSlot(null); this.showSlots(); return; }
+          if (del.dataset.armed) { deleteSlot(i); deleteThumb(i); if (lastSlot() === i) setLastSlot(null); this.showSlots(); return; }
           del.dataset.armed = '1'; del.textContent = 'Tap again to delete'; del.classList.add('warn');
           setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = 'Delete'; del.classList.remove('warn'); } }, 2500);
         };
@@ -1782,6 +1783,16 @@ class Game {
     if (this.frame % 2 === 0) this.drawMinimap();
     this.input.endFrame();
     this.composer.render();
+    if (this.wantThumb !== undefined && this.wantThumb !== null && this.state === 'playing') {
+      // read the canvas right after rendering (no preserveDrawingBuffer needed)
+      try {
+        const c = this.thumbCanvas || (this.thumbCanvas = Object.assign(document.createElement('canvas'), { width: 192, height: 108 }));
+        const src = this.canvas, ar = src.width / src.height, sw = ar > 16 / 9 ? src.height * 16 / 9 : src.width, sh = sw * 9 / 16;
+        c.getContext('2d').drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, 192, 108);
+        writeThumb(this.wantThumb, c.toDataURL('image/jpeg', 0.62));
+      } catch { /* ignore */ }
+      this.wantThumb = null;
+    }
   }
 
   endRun(won) {
@@ -1835,7 +1846,7 @@ class Game {
       const fallen = store.get('fallen', []);
       fallen.unshift({ name: this.player.name, level: lv, floor: clearedFloor, at: Date.now() });
       store.set('fallen', fallen.slice(0, 20));
-      if (this.slot !== null) { deleteSlot(this.slot); if (lastSlot() === this.slot) setLastSlot(null); }
+      if (this.slot !== null) { deleteSlot(this.slot); deleteThumb(this.slot); if (lastSlot() === this.slot) setLastSlot(null); }
       $('gameover-stats').insertAdjacentHTML('afterbegin', `<p class="oath">${esc(this.player.name)} kept the Iron Oath and fell on Floor ${clearedFloor}. Their name is engraved in the Hall of the Fallen.</p>`);
       $('btn-retry').hidden = true;
     } else {
