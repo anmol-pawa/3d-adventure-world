@@ -1,6 +1,16 @@
 // Fully synthesized audio (no asset files): SFX + generative ambient score.
 export class Audio {
-  constructor() { this.ctx = null; this.enabled = true; this.combat = 0; }
+  constructor() { this.ctx = null; this.enabled = true; this.combat = 0; this.mood = 0; }
+
+  // Floor moods: chord progression, pad brightness and sparkle octave per themed floor
+  static MOODS = [
+    { chords: [[146.8, 220, 293.7, 349.2], [116.5, 174.6, 233.1, 293.7], [130.8, 196, 261.6, 329.6], [110, 164.8, 220, 277.2]], cutoff: 900, sparkle: 2 },  // Emberfall: warm D minor
+    { chords: [[164.8, 246.9, 329.6, 392], [130.8, 196, 261.6, 329.6], [146.8, 220, 293.7, 370], [123.5, 185, 246.9, 311.1]], cutoff: 1500, sparkle: 4 }, // Frostveil: glassy E minor, high bells
+    { chords: [[130.8, 196, 261.6, 329.6], [174.6, 220, 261.6, 349.2], [146.8, 220, 293.7, 370], [196, 246.9, 293.7, 392]], cutoff: 1100, sparkle: 2 },   // Verdant: bright C major, pastoral
+    { chords: [[110, 164.8, 220, 261.6], [103.8, 155.6, 207.7, 261.6], [98, 146.8, 196, 233.1], [92.5, 138.6, 185, 233.1]], cutoff: 650, sparkle: 1 },     // Ashen: low, chromatic descent
+    { chords: [[155.6, 233.1, 311.1, 392], [138.6, 207.7, 277.2, 349.2], [123.5, 185, 246.9, 311.1], [146.8, 220, 293.7, 370]], cutoff: 1300, sparkle: 4 }, // Starfall: lydian shimmer
+  ];
+  setMood(i) { this.mood = i % Audio.MOODS.length; if (this.padFilter) this.padFilter.frequency.setTargetAtTime(Audio.MOODS[this.mood].cutoff, this.ctx.currentTime, 2); }
 
   unlock() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -95,7 +105,6 @@ export class Audio {
   // Generative score: slow pad chord progression + pulse that rises with combat intensity.
   startMusic() {
     const c = this.ctx;
-    const chords = [[146.8, 220, 293.7, 349.2], [116.5, 174.6, 233.1, 293.7], [130.8, 196, 261.6, 329.6], [110, 164.8, 220, 277.2]];
     const padFilter = c.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 900; padFilter.Q.value = 0.5;
     padFilter.connect(this.music);
     const lfo = c.createOscillator(); lfo.frequency.value = 0.07;
@@ -106,6 +115,7 @@ export class Audio {
     const schedule = () => {
       if (!this.ctx) return;
       const t = c.currentTime + 0.1;
+      const M = Audio.MOODS[this.mood], chords = M.chords;
       const ch = chords[step % chords.length];
       ch.forEach((f, i) => {
         for (const det of [-6, 6]) {
@@ -132,7 +142,7 @@ export class Audio {
       // sparse arpeggio sparkle
       for (let k = 0; k < 3; k++) {
         if (Math.random() < 0.6) {
-          const f = ch[1 + Math.floor(Math.random() * 3)] * 2;
+          const f = ch[1 + Math.floor(Math.random() * 3)] * M.sparkle;
           this._tone(t + Math.random() * barLen, 1.2, 'sine', f, f, 0.03, this.delay, 0.01);
         }
       }

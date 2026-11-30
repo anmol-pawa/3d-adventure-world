@@ -35,7 +35,7 @@
 - [x] Daily Trial: date-seeded island + floor theme + modifier (Glass Cannon / Swarm / Kindled / Ironhide), preset Lv10 hero, per-day best score
 - [x] Weapon classes: Sword (balanced), Rapier (fast thrusts, +10% crit), Greatsword (slow, wide, heavy) — blade shape + combo poses per class
 - [ ] Dual blades class (late unlock) with its own skill
-- [ ] Per-floor music motifs in the generative score
+- [x] Per-floor music moods (chord progression, pad brightness, sparkle octave)
 - [ ] Side quests from NPCs in each safe zone (hunt X, find lost item) with rewards
 - [ ] Photo mode (hide HUD, free camera, depth-of-field)
 - [ ] Native iCloud-friendly save storage via @capacitor/preferences in the iOS app

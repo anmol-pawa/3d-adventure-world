@@ -243,6 +243,7 @@ class Game {
     this.input.reset();
     this.clock.getDelta();
     this.syncSkillButtons();
+    this.audio.setMood(this.floor - 1);
     if (this.daily) { /* the Daily Trial shows its own banner */ }
     else if (this.floorTime === 0 && this.tier === 0) this.briefing();
     else this.banner(`Floor ${this.floor}`, this.world.theme.name, 2);
