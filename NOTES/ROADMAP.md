@@ -31,5 +31,5 @@
 - [ ] Balance pass: simulate a floor-1→3 run, tune HP/damage curves and drop rates
 - [x] Perf: merged static character meshes per material → busy-scene draw calls −42% (932→544 over 2 frames)
 - [x] Accessibility: reduce motion (defaults to iOS setting), large text, high-contrast striped telegraphs
-- [ ] Optional permadeath "Iron Oath" save slot mode (higher drop rates)
+- [x] Iron Oath one-life slots: +50% gold/drops, save deleted on death, Hall of the Fallen on title
 - [ ] Daily challenge floor (seeded by date) with local leaderboard

@@ -271,7 +271,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared, ach: this.ach,
+      cleared: !!this.cleared, ach: this.ach, iron: !!this.iron,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -296,6 +296,7 @@ class Game {
     }
     p.yaw = d.yaw ?? Math.PI;
     this.ach = d.ach || { got: {}, parries: 0, switches: 0 };
+    this.iron = !!d.iron;
     if (d.cleared) this.openGate(false);
     this.score = d.score || 0; this.kills = d.kills || 0; this.maxCombo = d.maxCombo || 0; this.runTime = d.runTime || 0; this.floorTime = d.floorTime || 1;
     this.camYaw = p.yaw + Math.PI; this.camTarget.copy(p.pos);
@@ -314,9 +315,10 @@ class Game {
     return ok;
   }
 
-  newGame(slot, name) {
+  newGame(slot, name, iron = false) {
     this.slot = slot; this.floor = 1;
     this.resetRun();
+    this.iron = !!iron;
     this.player.name = (name || 'Wanderer').trim().slice(0, 16) || 'Wanderer';
     this.state = 'playing'; this.save('new');
     this.start();
@@ -337,6 +339,9 @@ class Game {
   }
 
   refreshTitle() {
+    const fallen = store.get('fallen', []);
+    $('fallen').hidden = !fallen.length;
+    if (fallen.length) $('fallen').innerHTML = `<b>Hall of the Fallen</b> ${fallen.slice(0, 5).map((f) => `<span>${esc(f.name)} · Lv ${f.level} · Floor ${f.floor}</span>`).join('')}`;
     const i = lastSlot(), d = i !== null ? readSlot(i) : null;
     const btn = $('btn-continue');
     btn.hidden = !d;
@@ -351,7 +356,7 @@ class Game {
       card.className = 'slot' + (d ? '' : ' empty');
       if (d) {
         const theme = themeFor(d.floor || 1);
-        card.innerHTML = `<div class="slot-top"><b>${esc(d.name)}</b><span>Lv ${d.level}</span></div>
+        card.innerHTML = `<div class="slot-top"><b>${esc(d.name)}</b><span>${d.iron ? '<em class="iron-badge">IRON</em> ' : ''}Lv ${d.level}</span></div>
           <div class="slot-floor">Floor ${d.floor} · ${theme.name}</div>
           <div class="slot-meta"><span>${(d.beacons || []).filter(Boolean).length}/3 beacons</span><span>${fmtTime(d.runTime)}</span><span>${fmtAgo(d.savedAt)}</span></div>
           <div class="slot-actions"><button class="primary" data-a="load">Continue</button><button data-a="exp">Export</button><button data-a="del">Delete</button></div>`;
@@ -367,8 +372,9 @@ class Game {
         card.innerHTML = `<div class="slot-top"><b>Slot ${i + 1}</b><span>Empty</span></div>
           <label class="slot-name" for="slot-name-${i}">Your name</label>
           <input id="slot-name-${i}" maxlength="16" value="Wanderer" autocomplete="off" />
+          <label class="iron-opt" for="slot-iron-${i}"><input type="checkbox" id="slot-iron-${i}" /> <span><b>Iron Oath</b> One life. Falling deletes this save. +50% gold and weapon drops.</span></label>
           <div class="slot-actions"><button class="primary" data-a="new">New game</button></div>`;
-        card.querySelector('[data-a=new]').onclick = () => { this.audio.play('ui'); this.newGame(i, card.querySelector('input').value); };
+        card.querySelector('[data-a=new]').onclick = () => { this.audio.play('ui'); this.newGame(i, card.querySelector(`#slot-name-${i}`).value, card.querySelector(`#slot-iron-${i}`).checked); };
       }
       box.appendChild(card);
     }
@@ -977,7 +983,7 @@ class Game {
   }
 
   dropLoot(e) {
-    if (Math.random() < dropChance(e.type)) this.dropWeapon(e);
+    if (Math.random() < dropChance(e.type) * (this.iron ? 1.5 : 1)) this.dropWeapon(e);
     const n = Math.ceil(e.cfg.ember / 2);
     for (let i = 0; i < n; i++) this.spawnPickup('shard', e.pos);
     if (!e.cfg.boss && Math.random() < (this.player.hp < 50 ? 0.35 : 0.15)) this.spawnPickup('heal', e.pos);
@@ -997,7 +1003,7 @@ class Game {
     this.gainExp(e.exp);
     this.unlock('first');
     if (e.cfg.boss) this.unlock('boss');
-    const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4));
+    const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4) * (this.iron ? 1.5 : 1));
     this.player.gold += gold;
     if (e.cfg.boss) {
       this.hitstop = 0.4;
@@ -1391,7 +1397,7 @@ class Game {
     $('exp-fill').style.width = (p.exp / p.expToNext) * 100 + '%';
     $('ally').hidden = !this.ally.active;
     if (this.ally.active) { const a = this.ally.body; $('ally-fill').style.width = (a.hp / a.maxHp) * 100 + '%'; $('ally').classList.toggle('down', a.dead); }
-    $('hero-tag').textContent = `${p.name || 'Wanderer'}  Lv ${p.level}${p.rootT > 0 ? '  · ROOTED' : p.slowT > 0 ? '  · SLOWED' : ''}`;
+    $('hero-tag').textContent = `${this.iron ? '⛨ ' : ''}${p.name || 'Wanderer'}  Lv ${p.level}${p.rootT > 0 ? '  · ROOTED' : p.slowT > 0 ? '  · SLOWED' : ''}`;
     $('btn-s1').style.setProperty('--cd', String((p.skillCd[p.skillSlots[0]] || 0) / (SKILLS[p.skillSlots[0]]?.cd || 1)));
     $('btn-s2').style.setProperty('--cd', String((p.skillCd[p.skillSlots[1]] || 0) / (SKILLS[p.skillSlots[1]]?.cd || 1)));
     const ready = p.ember >= p.maxEmber;
@@ -1539,8 +1545,17 @@ class Game {
       this.resetRun({ keepHero: true });
       this.save('ascend');
       $('btn-again').innerHTML = `Ascend to Floor ${this.floor} <small>${this.world.theme.name}</small>`;
+    } else if (this.iron) {
+      // the oath is kept: the save is gone, the name is remembered
+      const fallen = store.get('fallen', []);
+      fallen.unshift({ name: this.player.name, level: lv, floor: clearedFloor, at: Date.now() });
+      store.set('fallen', fallen.slice(0, 20));
+      if (this.slot !== null) { deleteSlot(this.slot); if (lastSlot() === this.slot) setLastSlot(null); }
+      $('gameover-stats').insertAdjacentHTML('afterbegin', `<p class="oath">${esc(this.player.name)} kept the Iron Oath and fell on Floor ${clearedFloor}. Their name is engraved in the Hall of the Fallen.</p>`);
+      $('btn-retry').hidden = true;
     } else {
       const has = this.slot !== null && readSlot(this.slot);
+      $('btn-retry').hidden = false;
       $('btn-retry').textContent = has ? 'Continue from last save' : 'Try again';
     }
     this.show(won ? 'victory' : 'gameover');
