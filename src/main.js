@@ -320,7 +320,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared, ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
+      cleared: !!this.cleared, skyRelic: !!this.world.skyRelic?.taken, ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -337,6 +337,7 @@ class Game {
     this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
     (d.relics || []).forEach((t, i) => { const r = this.world.relics[i]; if (t && r) { r.taken = true; r.group.visible = false; } });
     this.relicsFound = this.world.relics.filter((r) => r.taken).length;
+    if (d.skyRelic && this.world.skyRelic) { this.world.skyRelic.taken = true; this.world.skyRelic.group.visible = false; }
     if (d.pos) {
       p.pos.set(d.pos[0], 0, d.pos[2]);
       // never resume standing on an unlit beacon (it would start a trial instantly) — step back a little
@@ -1505,6 +1506,19 @@ class Game {
       this.banner(`Relic ${this.relicsFound} / ${this.world.relics.length}`, 'Blade +5% · Vitality +10', 2.2);
       this.save('relic');
     }
+    // sky relic above the highest peak (reach it by gliding up the peak's updraft)
+    const sr = this.world.skyRelic;
+    if (sr && !sr.taken) {
+      sr.gem.rotation.y += dt * 1.2; sr.ring.rotation.x = this.world.time; sr.ring.rotation.y = this.world.time * 0.7;
+      if (Math.hypot(p.pos.x - sr.x, p.pos.z - sr.z) < 2.4 && Math.abs(p.pos.y + 1 - sr.y) < 2.8) {
+        sr.taken = true; sr.group.visible = false;
+        p.damageMul += 0.1; p.maxHp += 20; p.hp += 20; this.score += 3000; p.gold += 300;
+        this.audio.play('victory'); this.shake(0.4);
+        this.fx.emit(sr.x, sr.y, sr.z, { count: 160, color: 0xffd080, speed: 10, up: 4, size: 0.6, life: 1.4, gravity: 3 });
+        this.banner('Sky Relic', 'Blade +10% · Vitality +20 · 300 gold', 2.6);
+        this.unlock('sky'); this.save('relic');
+      }
+    }
     // boss trigger
     if (this.tier === 3 && !this.bossTriggered && Math.hypot(p.pos.x, p.pos.z) < 22) {
       this.bossTriggered = true;
@@ -1731,6 +1745,8 @@ class Game {
     dot(0, 0, 5, this.tier === 3 ? '#c080ff' : '#6a5a8a');
     for (const b of this.world.beacons) { dot(b.x, b.z, 6, b.lit ? '#ffa040' : '#2a2a3a'); ctx.strokeStyle = '#ffd090'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc((b.x - p.x) * k, (b.z - p.z) * k, 6, 0, Math.PI * 2); ctx.stroke(); }
     for (const r of this.world.relics) if (!r.taken && Math.hypot(r.x - p.x, r.z - p.z) < 45) dot(r.x, r.z, 3.5, '#40e0ff');
+    for (const u of this.world.updrafts) if (Math.hypot(u.x - p.x, u.z - p.z) < 60) { ctx.strokeStyle = 'rgba(255,200,120,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc((u.x - p.x) * k, (u.z - p.z) * k, 3.5, 0, Math.PI * 2); ctx.stroke(); }
+    if (this.world.skyRelic && !this.world.skyRelic.taken && Math.hypot(this.world.skyRelic.x - p.x, this.world.skyRelic.z - p.z) < 60) dot(this.world.skyRelic.x, this.world.skyRelic.z, 4.5, '#ffd080');
     for (const t of this.world.tablets) if (Math.hypot(t.x - p.x, t.z - p.z) < 40) dot(t.x, t.z, 3, '#b0a0ff');
     if (this.quest?.kind === 'fetch' && !this.quest.have) dot(this.quest.x, this.quest.z, 4, '#60ff9a');
     for (const e of this.enemies) if (!e.dead) dot(e.pos.x, e.pos.z, e.cfg.boss ? 6 : 2.5, e.cfg.boss ? '#ff4020' : '#ff4a6a');

@@ -48,6 +48,7 @@ export class World {
     this.buildMotes();
     this.buildRelics();
     this.buildTablets();
+    this.buildUpdrafts();
     this.restoreTarget = 0; this.restore = 0;
     this.palettes = this.theme.palettes;
     this.applyPalette(0);
@@ -105,7 +106,35 @@ export class World {
     }
   }
 
-  resetRelics() { for (const r of this.relics) { r.taken = false; r.group.visible = true; } }
+  // warm air columns that lift a gliding hero, plus a relic floating above the highest peak
+  buildUpdrafts() {
+    this.updrafts = [];
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffc080, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const add = (x, z, h) => {
+      const y = this.height(x, z);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, h, 16, 1, true), mat);
+      col.position.set(x, y + h / 2, z); this.root.add(col);
+      this.updrafts.push({ x, z, y, top: y + h, mesh: col });
+    };
+    for (const b of this.sites) { const a = b.angle + 0.7; add(b.x + Math.cos(a) * 10, b.z + Math.sin(a) * 10, 30); }
+    // find the highest point on the island
+    let best = { h: -1e9, x: 0, z: 0 };
+    for (let i = 0; i < 900; i++) { const a = this.rand() * Math.PI * 2, r = 20 + this.rand() * 110, x = Math.cos(a) * r, z = Math.sin(a) * r, h = this.height(x, z); if (h > best.h) best = { h, x, z }; }
+    this.peak = best;
+    // the peak updraft sits a little downhill so you glide into it
+    const dx = -best.x, dz = -best.z, dl = Math.hypot(dx, dz) || 1;
+    add(best.x + (dx / dl) * 9, best.z + (dz / dl) * 9, best.h - this.height(best.x + (dx / dl) * 9, best.z + (dz / dl) * 9) + 26);
+    const g = new THREE.Group();
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb040, emissiveIntensity: 3, flatShading: true }));
+    gem.scale.y = 1.6; g.add(gem);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.06, 6, 32), new THREE.MeshBasicMaterial({ color: 0xfff0c0 })); g.add(ring);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 60, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd080, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    beam.position.y = 30; g.add(beam);
+    g.position.set(best.x, best.h + 16, best.z); this.root.add(g);
+    this.skyRelic = { x: best.x, y: best.h + 16, z: best.z, group: g, gem, ring, taken: false };
+  }
+
+  resetRelics() { for (const r of this.relics) { r.taken = false; r.group.visible = true; } if (this.skyRelic) { this.skyRelic.taken = false; this.skyRelic.group.visible = true; } }
 
   rawHeight(x, z) {
     const d = Math.hypot(x, z) / ISLAND_R;

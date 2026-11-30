@@ -302,8 +302,15 @@ export class Player {
     if (this.gliding) {
       const f = this.forward();
       const want = mag > 0.1 ? wish : f;
-      this.vel.x = damp(this.vel.x, want.x * 13, 3, dt); this.vel.z = damp(this.vel.z, want.z * 13, 3, dt);
+      // inside an updraft the glide slows to a steerable hover so the column can carry you up
+      const inDraft = (world.updrafts || []).some((u) => Math.hypot(this.pos.x - u.x, this.pos.z - u.z) < 3.4 && this.pos.y < u.top);
+      const gs = inDraft ? 3.5 * mag : 13;
+      this.vel.x = damp(this.vel.x, want.x * gs, inDraft ? 6 : 3, dt); this.vel.z = damp(this.vel.z, want.z * gs, inDraft ? 6 : 3, dt);
       this.vel.y = Math.max(this.vel.y - 26 * dt, -2.2);
+      // updrafts lift a glider
+      for (const u of world.updrafts || []) {
+        if (Math.hypot(this.pos.x - u.x, this.pos.z - u.z) < 3.4 && this.pos.y < u.top) { this.vel.y = damp(this.vel.y, 9, 4, dt); if (Math.random() < dt * 20) game.fx.emit(this.pos.x, this.pos.y, this.pos.z, { count: 1, color: 0xffd090, speed: 1, up: 5, size: 0.4, life: 0.5, gravity: 0 }); }
+      }
       if (mag > 0.1) this.yaw = angleDamp(this.yaw, Math.atan2(wish.x, wish.z), 4, dt);
       if (Math.random() < dt * 30) game.fx.emit(this.pos.x, this.pos.y + 1.4, this.pos.z, { count: 1, color: 0xffa040, speed: 0.5, up: 0, size: 0.5, life: 0.5, gravity: 0 });
     } else this.vel.y -= 26 * dt;

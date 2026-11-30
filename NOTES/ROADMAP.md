@@ -59,5 +59,7 @@
 - [x] Skill Chain: a different Sword Skill during post-motion delay cancels it for +30% damage, CHAIN callout, achievement
 - [x] Ember glider: jump again in the air to glide (slow fall, 13 u/s forward, cape spreads)
 - [x] Help tab: controls (touch or keyboard) + how-it-works glossary
-- [ ] Glide updrafts: warm columns near beacons that lift a gliding hero
-- [ ] Hidden sky relic on a high peak, reachable only by gliding
+- [x] Glide updrafts: warm columns by each beacon + below the peak; hover-steer inside, lift to column top
+- [x] Sky Relic above the highest peak (+10% dmg, +20 HP, 300 gold), saved per floor, achievement
+- [ ] Aerial attack: plunging strike when attacking while gliding (AoE on landing)
+- [ ] Chests guarded by elite packs (open with a hold), contain gold + guaranteed weapon

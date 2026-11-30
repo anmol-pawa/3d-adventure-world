@@ -16,5 +16,6 @@ export const ACHIEVEMENTS = [
   { id: 'evade10', name: 'Untouchable', desc: 'Pull off 10 Perfect Evades.' },
   { id: 'dual', name: 'Two as One', desc: 'Wield dual blades.' },
   { id: 'chain10', name: 'Unbroken Chain', desc: 'Land 10 Skill Chains.' },
+  { id: 'sky', name: 'Skyborne', desc: 'Glide up to a Sky Relic.' },
   { id: 'lv20', name: 'Veteran', desc: 'Reach Lv 20.' },
 ];
