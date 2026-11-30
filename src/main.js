@@ -963,6 +963,39 @@ class Game {
     }
   }
 
+  // obsidian shards that tumble, bounce and fade when a Hollow breaks
+  shatter(e) {
+    if (!this.debrisGeo) {
+      this.debrisGeo = new THREE.TetrahedronGeometry(0.22, 0);
+      this.debrisMat = new THREE.MeshStandardMaterial({ color: 0x1a1224, roughness: 0.3, metalness: 0.7, flatShading: true });
+      this.debris = [];
+    }
+    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(e.cfg.color).multiplyScalar(1.6) });
+    const n = e.cfg.boss ? 26 : 9, s = e.cfg.scale;
+    for (let i = 0; i < n; i++) {
+      if (this.debris.length > 140) { const old = this.debris.shift(); this.scene.remove(old.m); }
+      const m = new THREE.Mesh(this.debrisGeo, i % 3 === 0 ? glow : this.debrisMat);
+      m.position.set(e.pos.x + (Math.random() - 0.5) * s, e.pos.y + (0.5 + Math.random()) * s, e.pos.z + (Math.random() - 0.5) * s);
+      m.scale.setScalar(s * (0.6 + Math.random() * 0.9)); m.castShadow = true;
+      this.scene.add(m);
+      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 5 * s;
+      this.debris.push({ m, v: new THREE.Vector3(Math.cos(a) * sp, 3 + Math.random() * 5, Math.sin(a) * sp), w: new THREE.Vector3(Math.random() * 10, Math.random() * 10, Math.random() * 10), t: 0, life: 1.4 + Math.random() * 0.6, s0: m.scale.x, glow: m.material === glow ? glow : null });
+    }
+  }
+  updateDebris(dt) {
+    if (!this.debris) return;
+    for (let i = this.debris.length - 1; i >= 0; i--) {
+      const d = this.debris[i]; d.t += dt;
+      d.v.y -= 20 * dt; d.m.position.addScaledVector(d.v, dt);
+      const gy = this.world.height(d.m.position.x, d.m.position.z) + 0.1;
+      if (d.m.position.y < gy) { d.m.position.y = gy; d.v.y = Math.abs(d.v.y) * 0.35; d.v.x *= 0.6; d.v.z *= 0.6; d.w.multiplyScalar(0.6); }
+      d.m.rotation.x += d.w.x * dt; d.m.rotation.y += d.w.y * dt; d.m.rotation.z += d.w.z * dt;
+      const k = d.t / d.life;
+      if (k > 0.65) d.m.scale.setScalar(d.s0 * Math.max(0.01, (1 - k) / 0.35));
+      if (k >= 1) { this.scene.remove(d.m); if (d.glow && !this.debris.some((o) => o !== d && o.glow === d.glow)) d.glow.dispose(); this.debris.splice(i, 1); }
+    }
+  }
+
   perfectEvade() {
     const p = this.player;
     this.lastEvade = this.world.time; this.slowmo = 1.4;
@@ -1744,6 +1777,7 @@ class Game {
       this.updateFlameWaves(sdt);
       this.updateMeteors(wdt);
       this.updateProps(wdt);
+      this.updateDebris(sdt);
       this.updateLoot(sdt);
       if (this.frame % 3 === 0) this.updateQuest();
       this.updateTutorial(dt);

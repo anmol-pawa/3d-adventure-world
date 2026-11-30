@@ -205,6 +205,7 @@ export class Enemy {
     const p = this.pos, s = this.cfg.scale;
     this.game.fx.emit(p.x, p.y + 1 * s, p.z, { count: this.cfg.boss ? 300 : 40, color: this.cfg.color, speed: this.cfg.boss ? 16 : 8, up: 4, size: this.cfg.boss ? 0.9 : 0.5, life: this.cfg.boss ? 2 : 1.0, gravity: 8, jitter: s });
     this.game.fx.emit(p.x, p.y + 1 * s, p.z, { count: 20, color: 0x2a1a3a, speed: 6, up: 5, size: 0.7, life: 0.8, gravity: 14, jitter: s });
+    this.game.shatter(this);
     this.game.onEnemyKilled(this);
   }
 
