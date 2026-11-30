@@ -389,3 +389,11 @@ body.lefty #buttons { transform: scaleX(-1) scale(var(--btn-scale, 1)); transfor
 .act.teach { animation: teach 1.1s ease-in-out infinite; }
 @keyframes teach { 50% { box-shadow: 0 0 0 8px rgba(255,200,120,.45), 0 0 26px rgba(255,170,80,.8); } }
 body.calm .act.teach { animation: none; box-shadow: 0 0 0 4px rgba(255,200,120,.7); }
+
+#boards-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; width: min(860px, 100%); }
+.board { background: var(--panel); border-radius: 14px; padding: 12px 14px; text-align: left; border: 1px solid rgba(255,210,150,.18); }
+.board h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--ember); }
+.board .big { margin: 0; font-size: 28px; font-weight: 900; color: #ffd27a; font-variant-numeric: tabular-nums; }
+.board ol { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 12px; }
+.board li { display: list-item; } .board li span { opacity: .8; } .board li b { float: right; color: #ffd27a; font-variant-numeric: tabular-nums; }
+.board li.today span { color: #90ffb8; opacity: 1; }

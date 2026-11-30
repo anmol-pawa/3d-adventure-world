@@ -156,6 +156,8 @@ class Game {
     tap($('btn-import'), () => this.showImport());
     tap($('btn-daily'), () => this.startDaily());
     tap($('btn-rush'), () => this.startBossRush());
+    tap($('btn-boards'), () => this.showBoards());
+    tap($('btn-boards-back'), () => this.toTitle());
     tap($('btn-retry'), () => { if (this.rush) { this.startBossRush(); return; } if (this.daily) { this.startDaily(); return; } if (this.slot !== null && readSlot(this.slot)) this.loadGame(this.slot); else { this.resetRun(); this.start(); } });
     tap($('btn-go-title'), () => this.toTitle());
     tap($('btn-again'), () => this.start());
@@ -213,7 +215,7 @@ class Game {
     window.addEventListener('keydown', (e) => { if (this.state === 'title' && $('title').classList.contains('show') && (e.code === 'Enter')) { this.audio.unlock(); this.showSlots(); } });
   }
 
-  show(id) { for (const s of ['title', 'slots', 'pause', 'gameover', 'victory', 'boons', 'shop']) $(s).classList.toggle('show', s === id); document.body.classList.toggle('in-game', id === null); }
+  show(id) { for (const s of ['title', 'slots', 'pause', 'gameover', 'victory', 'boons', 'shop', 'boards']) $(s).classList.toggle('show', s === id); document.body.classList.toggle('in-game', id === null); }
 
   banner(text, sub = '', dur = 2.2) {
     const b = $('banner');
@@ -462,6 +464,22 @@ class Game {
       writeRaw(+b.dataset.slot, d); box.hidden = true; this.showSlots();
     });
     $('code-close').onclick = () => { box.hidden = true; };
+  }
+
+  // ---------- local leaderboards
+  showBoards() {
+    const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    const daily = Object.entries(store.get('daily', {})).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 10);
+    const rush = store.get('rushHistory', []);
+    const fallen = store.get('fallen', []);
+    const today = this.dailyInfo().key;
+    const list = (rows, empty) => rows.length ? `<ol>${rows.join('')}</ol>` : `<p class="empty-note">${empty}</p>`;
+    $('boards-body').innerHTML = `
+      <div class="board"><h3>Best score</h3><p class="big">${store.get('best', 0).toLocaleString()}</p></div>
+      <div class="board"><h3>Daily Trial</h3>${list(daily.map(([d, v]) => `<li${d === today ? ' class="today"' : ''}><span>${d}${d === today ? ' · today' : ''}</span><b>${v.toLocaleString()}</b></li>`), 'No Daily Trials played yet.')}</div>
+      <div class="board"><h3>Boss Rush</h3>${list(rush.map((r) => `<li><span>${new Date(r.at).toLocaleDateString()}</span><b>${mmss(r.t)}</b></li>`), store.get('rushUnlocked', false) ? 'No clears yet.' : 'Clear Floor 5 to unlock Boss Rush.')}</div>
+      <div class="board"><h3>Hall of the Fallen</h3>${list(fallen.map((f) => `<li><span>${esc(f.name)} · Lv ${f.level}</span><b>Floor ${f.floor}</b></li>`), 'No Iron Oath heroes have fallen.')}</div>`;
+    this.show('boards');
   }
 
   // ---------- Boss Rush: all five floor bosses back to back (unlocked after Floor 5)
@@ -1759,6 +1777,7 @@ class Game {
       const t = Math.floor(this.runTime), time = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
       const prev = store.get('rushBest', 0), isBest = won && (!prev || this.runTime < prev);
       if (isBest) store.set('rushBest', this.runTime);
+      if (won) { const h = store.get('rushHistory', []); h.push({ t: this.runTime, at: Date.now() }); h.sort((a, b) => a.t - b.t); store.set('rushHistory', h.slice(0, 10)); }
       const line = won ? `<p class="oath">All five floor bosses down in ${time}${isBest ? ' · new best!' : prev ? ` · best ${Math.floor(prev / 60)}:${String(Math.floor(prev % 60)).padStart(2, '0')}` : ''}</p>`
         : `<p class="oath">Fell on round ${this.rush.round} of 5.</p>`;
       $(won ? 'victory-stats' : 'gameover-stats').insertAdjacentHTML('afterbegin', line);
