@@ -18,7 +18,13 @@
 - [x] Companion ally Seren from Floor 2: AI fights, dodges telegraphs, revives after 12 s; SWITCH bonus (+50%) for alternating hits; enemies target either
 - [x] Safe-zone altar plaza on every floor (enemies kept out) with a merchant: potions, ember tonic, whetstone/charm upgrades, smith blades; gold from kills + scrapping; quick-use potion button
 - [x] Wind sway for grass + trees (vertex shader, instanced)
+- [x] Game controller support (Gamepad API: Xbox/PlayStation/MFi), touch buttons auto-hide
+- [x] Native haptics via @capacitor/haptics (Taptic Engine), toggle in Settings
 - [ ] Lighting pass: god rays, water sun glint, footstep dust, hit sparks on terrain
 - [x] Lock-on (T / ⌖ button): reticle, camera framing, aim + skills target the lock, auto-advance on kill
 - [x] 14 achievements per slot with unlock toasts + Records tab
 - [x] Save codes: export a slot as EMBER1: code (copy), import into any slot on another device
+- [ ] Floor-specific enemies: Rime Stalker (Frostveil, slows), Thornling (Verdant, roots), Cinder Imp (Ashen, fire trail), Star Wisp (Starfall, teleports)
+- [ ] Unique signature attack per floor boss
+- [ ] Floor briefing: short lore card + NPC line when arriving on a floor
+- [ ] Dodge-roll perfect-timing bonus ("Perfect Evade" slow-mo)

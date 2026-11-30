@@ -14,6 +14,7 @@ import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
 import { Companion, ALLY_NAME } from './companion.js';
 import { SHOP } from './shop.js';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { rollWeapon, dropChance, rarityOf, RARITIES, STARTER } from './loot.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -161,6 +162,9 @@ class Game {
       document.body.classList.toggle('lefty', this.settings.lefty);
       this.input.lefty = this.settings.lefty;
     };
+    const syncHaptics = () => { $('opt-haptics').textContent = store.get('haptics', true) ? 'On' : 'Off'; };
+    tap($('opt-haptics'), () => { store.set('haptics', !store.get('haptics', true)); syncHaptics(); this.vibrate(20); });
+    syncHaptics();
     tap($('opt-invert'), () => { this.settings.invert = !this.settings.invert; store.set('invert', this.settings.invert); syncToggles(); });
     tap($('opt-lefty'), () => { this.settings.lefty = !this.settings.lefty; store.set('lefty', this.settings.lefty); syncToggles(); });
     syncToggles();
@@ -454,7 +458,7 @@ class Game {
     const el = $('skill-callout');
     el.textContent = def.name; el.style.setProperty('--sc', '#' + def.color.toString(16).padStart(6, '0'));
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-    this.audio.play('swing3'); this.shake(0.2);
+    this.audio.play('swing3'); this.shake(0.2); this.vibrate(15);
     const p = this.player.pos;
     this.fx.emit(p.x, p.y + 1.2, p.z, { count: 30, color: def.color, speed: 5, up: 1, size: 0.4, life: 0.5, gravity: 0 });
   }
@@ -730,7 +734,12 @@ class Game {
     }
   }
 
-  vibrate(ms) { try { navigator.vibrate?.(ms); } catch { /* iOS Safari has no vibrate */ } }
+  vibrate(ms) {
+    if (store.get('haptics', true) === false) return;
+    // native app: Taptic Engine via Capacitor; web: Vibration API where it exists (not iOS Safari)
+    if (window.Capacitor?.isNativePlatform?.()) { Haptics.impact({ style: ms >= 30 ? ImpactStyle.Heavy : ms >= 15 ? ImpactStyle.Medium : ImpactStyle.Light }).catch(() => {}); return; }
+    try { navigator.vibrate?.(ms); } catch { /* unsupported */ }
+  }
   shake(a) { this.shakeAmt = Math.min(2, this.shakeAmt + a); }
 
   spawnEnemy(type, x, z, opts = {}) {

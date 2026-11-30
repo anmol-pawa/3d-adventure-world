@@ -45,6 +45,18 @@ await page.keyboard.press('KeyI'); await page.waitForTimeout(400);
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 await G(() => window.__game.menuTab('skills')); await page.waitForTimeout(150); await shot('05-menu-skills');
 await click('#btn-resume');
+// gamepad: fake a controller pushing the left stick forward and pressing X (attack)
+const padStart = await G(() => window.__game.player.pos.clone());
+await G(() => {
+  const btn = (p) => ({ pressed: p, value: p ? 1 : 0 });
+  window.__pad = { connected: true, axes: [0, -1, 0, 0], buttons: Array.from({ length: 16 }, () => btn(false)) };
+  navigator.getGamepads = () => [window.__pad];
+});
+await page.waitForTimeout(1500);
+await G(() => { window.__pad.axes = [0, 0, 0, 0]; window.__pad.buttons[2] = { pressed: true, value: 1 }; });
+await page.waitForTimeout(200);
+results.gamepad = await G((s0) => { const g = window.__game; const d = Math.hypot(g.player.pos.x - s0.x, g.player.pos.z - s0.z); window.__pad.connected = false; return { moved: d.toFixed(1), attacking: !!g.player.attack || g.player.comboWindow > 0, padClass: document.body.classList.contains('pad') }; }, padStart);
+await G(() => { document.body.classList.remove('pad'); });
 // merchant: walk up, trade, buy, drink a potion
 await G(() => { const g = window.__game, m = g.world.merchant; g.player.gold = 2000; g.player.hp = 10; g.player.pos.set(m.x - 2, g.world.height(m.x - 2, m.z), m.z); });
 await page.waitForFunction(() => !document.getElementById('btn-trade').hidden, null, { timeout: 30000 });

@@ -107,9 +107,32 @@ export class Input {
     }
   }
 
+  // Game controllers (Xbox / PlayStation / MFi) through the Gamepad API
+  pollGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = pads && [...pads].find((p) => p && p.connected);
+    if (!gp) { this.padActive = false; return; }
+    const dz = (v) => (Math.abs(v) < 0.15 ? 0 : v);
+    const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
+    if (lx || ly) { this.move.x = lx; this.move.y = -ly; this.padMoving = true; }
+    else if (this.padMoving) { this.move.x = 0; this.move.y = 0; this.padMoving = false; }
+    this.look.dx += rx * 14; this.look.dy += ry * 9;
+    // standard mapping: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 9 Start, 8 Back/Select
+    const map = { 0: 'jump', 1: 'dash', 2: 'attack', 3: 'nova', 4: 'skill1', 5: 'skill2', 6: 'potion', 7: 'lock', 9: 'pause', 8: 'menu', 12: 'trade' };
+    const prev = this.padPrev || [];
+    gp.buttons.forEach((b, i) => {
+      const down = b.pressed || b.value > 0.5;
+      if (down && !prev[i] && map[i]) this.pressed.add(map[i]);
+      prev[i] = down;
+    });
+    this.padPrev = prev;
+    if (!this.padActive) { this.padActive = true; document.body.classList.add('pad'); }
+  }
+
   // Called once per frame by the game
   poll() {
-    if (!this.joyTouch) {
+    this.pollGamepad();
+    if (!this.joyTouch && !this.padMoving) {
       let x = 0, y = 0;
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) y += 1;
       if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) y -= 1;

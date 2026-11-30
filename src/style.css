@@ -300,3 +300,6 @@ body.lefty #btn-nova svg { transform: scaleX(-1) rotate(-90deg); }
 .ach.got { opacity: 1; border: 1px solid rgba(255,210,120,.5); }
 .ach i { font-style: normal; font-size: 18px; color: #ffd27a; }
 .ach div { display: flex; flex-direction: column; } .ach b { font-size: 13px; } .ach span { font-size: 11px; opacity: .8; }
+
+/* hide touch buttons while a controller is in use */
+body.pad #buttons { opacity: 0 !important; pointer-events: none !important; }
