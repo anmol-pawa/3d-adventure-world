@@ -9,6 +9,8 @@ const BASE_LV = { husk: 1, brute: 4, wisp: 2, shard: 2, warden: 6, rime: 3, thor
 export const BOSS_NAMES = ['The Warden', 'Rimebound Sentinel', 'Thornmother', 'Cinder Tyrant', 'Astral Colossus'];
 export const EXP = { husk: 20, brute: 60, wisp: 26, shard: 18, warden: 600, rime: 32, thorn: 30, imp: 28, star: 34 };
 
+export const TELE = { highContrast: false };
+
 const TYPES = {
   husk:   { hp: 45,  speed: 3.6, radius: 0.55, scale: 1.0, dmg: 10, range: 1.7, windup: 0.55, cooldown: 1.2, score: 100, ember: 6, color: 0x8a3aff },
   brute:  { hp: 160, speed: 2.4, radius: 1.0,  scale: 1.75, dmg: 22, range: 2.9, windup: 0.95, cooldown: 2.0, score: 300, ember: 14, color: 0xff3a6a },
@@ -105,7 +107,18 @@ function buildModel(realType, cfg) {
   mergeStatic(root, new Set([parts.core, parts.head].filter(Boolean)));
   root.scale.setScalar(cfg.scale);
   // telegraph ring on the ground (shows attack area during windup)
-  const tele = new THREE.Mesh(new THREE.RingGeometry(0.0, 1, 32), new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const teleMat = new THREE.MeshBasicMaterial({ color: TELE.highContrast ? 0xffee40 : cfg.color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  // diagonal stripes + a bright rim so the danger zone reads without relying on hue
+  teleMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRing;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRing = position.xy;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRing;').replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      float rr = length(vRing);
+      float stripe = step(0.5, fract((gl_FragCoord.x + gl_FragCoord.y) / 16.0));
+      float rim = smoothstep(0.88, 0.97, rr);
+      gl_FragColor.a *= 0.45 + 0.35 * stripe + rim * 1.2;`);
+  };
+  teleMat.customProgramCacheKey = () => 'tele';
+  const tele = new THREE.Mesh(new THREE.RingGeometry(0.0, 1, 32), teleMat);
   tele.rotation.x = -Math.PI / 2; tele.position.y = 0.08;
   parts.tele = tele;
   return parts;

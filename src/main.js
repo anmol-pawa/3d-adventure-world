@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 import { World, ISLAND_R } from './world.js';
 import { Player } from './player.js';
-import { Enemy } from './enemies.js';
+import { Enemy, TELE } from './enemies.js';
 import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
 import { SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw } from './save.js';
 import { ACHIEVEMENTS } from './achievements.js';
@@ -34,7 +34,8 @@ class Game {
   constructor() {
     this.canvas = $('game');
     this.quality = store.get('quality', 'high');
-    this.settings = { sens: store.get('sens', 1), invert: store.get('invert', false), lefty: store.get('lefty', false) };
+    this.settings = { sens: store.get('sens', 1), invert: store.get('invert', false), lefty: store.get('lefty', false), calm: store.get('calm', matchMedia('(prefers-reduced-motion: reduce)').matches), big: store.get('big', false), contrast: store.get('contrast', false) };
+    TELE.highContrast = this.settings.contrast;
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -163,6 +164,16 @@ class Game {
       document.body.classList.toggle('lefty', this.settings.lefty);
       this.input.lefty = this.settings.lefty;
     };
+    const syncA11y = () => {
+      $('opt-calm').textContent = this.settings.calm ? 'On' : 'Off';
+      $('opt-big').textContent = this.settings.big ? 'On' : 'Off';
+      $('opt-contrast').textContent = this.settings.contrast ? 'On' : 'Off';
+      document.body.classList.toggle('calm', this.settings.calm);
+      document.body.classList.toggle('big', this.settings.big);
+      TELE.highContrast = this.settings.contrast;
+    };
+    for (const k of ['calm', 'big', 'contrast']) tap($('opt-' + k), () => { this.settings[k] = !this.settings[k]; store.set(k, this.settings[k]); syncA11y(); });
+    syncA11y();
     const syncHaptics = () => { $('opt-haptics').textContent = store.get('haptics', true) ? 'On' : 'Off'; };
     tap($('opt-haptics'), () => { store.set('haptics', !store.get('haptics', true)); syncHaptics(); this.vibrate(20); });
     syncHaptics();
@@ -737,7 +748,7 @@ class Game {
     this.fx.emit(p.pos.x, p.pos.y + 1.2, p.pos.z, { count: 18, color: 0xff3040, speed: 6, size: 0.35, life: 0.5, gravity: 8 });
     this.shake(0.7); this.audio.play('hurt'); this.vibrate(30);
     this.combo = 0;
-    const v = $('vignette'); v.classList.remove('hit'); void v.offsetWidth; v.classList.add('hit');
+    const v = $('vignette'); v.classList.remove('hit'); void v.offsetWidth; if (!this.settings.calm) v.classList.add('hit');
     if (p.hp <= 0 && p.revive > 0) {
       p.revive--; p.hp = Math.round(p.maxHp * 0.5); p.invuln = 2.5;
       this.banner('PHOENIX ASH', 'The flame rekindles', 2);
@@ -802,7 +813,7 @@ class Game {
     this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2.2, p.pos.z), 'PERFECT EVADE', 'switch');
     this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 50, color: 0x80e0ff, speed: 6, up: 2, size: 0.5, life: 0.6, gravity: 0 });
     this.audio.play('crit'); this.vibrate(25);
-    this.canvas.classList.add('slowmo');
+    if (!this.settings.calm) this.canvas.classList.add('slowmo');
     this.ach.evades = (this.ach.evades || 0) + 1;
   }
 
@@ -812,7 +823,7 @@ class Game {
     if (window.Capacitor?.isNativePlatform?.()) { Haptics.impact({ style: ms >= 30 ? ImpactStyle.Heavy : ms >= 15 ? ImpactStyle.Medium : ImpactStyle.Light }).catch(() => {}); return; }
     try { navigator.vibrate?.(ms); } catch { /* unsupported */ }
   }
-  shake(a) { this.shakeAmt = Math.min(2, this.shakeAmt + a); }
+  shake(a) { if (this.settings.calm) return; this.shakeAmt = Math.min(2, this.shakeAmt + a); }
 
   spawnEnemy(type, x, z, opts = {}) {
     // each floor mixes in its own special Hollow in place of some Husks/Wisps

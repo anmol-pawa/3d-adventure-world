@@ -316,3 +316,14 @@ canvas#game.slowmo { filter: saturate(.35) contrast(1.15) brightness(1.05) hue-r
 #briefing .ally-line b { font-size: 13px; letter-spacing: 0; text-shadow: none; color: #8ff0e0; }
 #briefing em { font-size: 11px; color: #ffb0a0; } #briefing span { font-size: 11px; opacity: .7; }
 @media (orientation: landscape) { #briefing { left: 44%; width: min(440px, 62vw); } }
+
+/* ---- accessibility ---- */
+body.big #hud { zoom: 1.18; }
+body.big .plate .pn { font-size: 12px; } body.big .dmg { font-size: 22px; } body.big .dmg.crit { font-size: 30px; }
+body.big .screen { font-size: 17px; }
+body.calm #banner.show, body.calm #skill-callout.show { animation-duration: 0.01s; animation-delay: 0s; animation-iteration-count: 1; animation-name: none; opacity: 1; }
+body.calm #banner.show { animation: calmFade 2.2s linear forwards; } body.calm #skill-callout.show { animation: calmFade 1.1s linear forwards; }
+@keyframes calmFade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+body.calm #btn-nova.ready, body.calm .pill-btn, body.calm #waypoint i { animation: none; }
+#tab-settings.opts { max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+@media (prefers-reduced-motion: reduce) { #waypoint i, #btn-nova.ready, .pill-btn { animation: none; } }
