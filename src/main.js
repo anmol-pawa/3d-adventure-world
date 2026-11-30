@@ -15,7 +15,7 @@ import { themeFor } from './themes.js';
 import { Companion, ALLY_NAME } from './companion.js';
 import { SHOP } from './shop.js';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { rollWeapon, dropChance, rarityOf, RARITIES, STARTER } from './loot.js';
+import { rollWeapon, dropChance, rarityOf, RARITIES, STARTER, CLASS_NAMES } from './loot.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { clamp, damp, angleDamp } from './noise.js';
@@ -490,12 +490,12 @@ class Game {
       const r = rarityOf(w);
       const diff = (k) => { const v = (w[k] || 0) - (p.weapon[k] || 0); return equipped || !v ? '' : `<i class="${v > 0 ? 'up' : 'down'}">${v > 0 ? '+' : ''}${v}</i>`; };
       return `<div class="gear ${equipped ? 'equipped' : ''}" style="--rc:${r.css}" data-uid="${w.uid}">
-        <div class="g-name"><b>${esc(w.name)}</b><small>${r.name}${equipped ? ' · Equipped' : ''}</small></div>
+        <div class="g-name"><b>${esc(w.name)}</b><small>${r.name} ${CLASS_NAMES[w.cls || 'sword']}${equipped ? ' · Equipped' : ''}</small></div>
         <div class="g-stats"><span>ATK +${w.atk}% ${diff('atk')}</span><span>Crit +${w.crit}% ${diff('crit')}</span><span>Skill CD −${w.cdr}% ${diff('cdr')}</span></div>
         ${equipped ? '' : '<div class="g-act"><button data-a="eq">Equip</button><button data-a="drop">Scrap +${this.scrapValue(w)}g</button></div>'}
       </div>`;
     };
-    el.innerHTML = card(p.weapon, true) + (p.inventory.length ? `<div class="gear-list">${p.inventory.map((w) => card(w, false)).join('')}</div>` : '<p class="empty-note">No spare weapons yet. Hollow sometimes drop blades, and floor bosses always do.</p>') + `<p class="empty-note">Bag ${p.inventory.length} / 12</p>`;
+    el.innerHTML = card(p.weapon, true) + (p.inventory.length ? `<div class="gear-list">${p.inventory.map((w) => card(w, false)).join('')}</div>` : '<p class="empty-note">No spare weapons yet. Hollow sometimes drop blades, and floor bosses always do.</p>') + `<p class="empty-note">Bag ${p.inventory.length} / 12</p><p class="gear-hint">Sword: balanced · Rapier: fast thrusts, +10% crit · Greatsword: slow, wide, heavy hits</p>`;
     el.querySelectorAll('.gear[data-uid]').forEach((g) => {
       const w = p.inventory.find((x) => x.uid === g.dataset.uid); if (!w) return;
       g.querySelector('[data-a=eq]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); if (p.weapon.uid !== 'starter') p.inventory.push(p.weapon); p.equip(w); this.audio.play('ui'); this.renderEquipment(); };
@@ -1015,7 +1015,7 @@ class Game {
 
   lootToast(w) {
     const r = rarityOf(w), el = $('loot-toast');
-    el.innerHTML = `<small style="color:${r.css}">${r.name} weapon</small><b style="color:${r.css}">${esc(w.name)}</b><span>ATK +${w.atk}%${w.crit ? ` · Crit +${w.crit}%` : ''}${w.cdr ? ` · Skill CD −${w.cdr}%` : ''}</span><em>Equip it from the menu</em>`;
+    el.innerHTML = `<small style="color:${r.css}">${r.name} ${CLASS_NAMES[w.cls || 'sword'].toLowerCase()}</small><b style="color:${r.css}">${esc(w.name)}</b><span>ATK +${w.atk}%${w.crit ? ` · Crit +${w.crit}%` : ''}${w.cdr ? ` · Skill CD −${w.cdr}%` : ''}</span><em>Equip it from the menu</em>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
 

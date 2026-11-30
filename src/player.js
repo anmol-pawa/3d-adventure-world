@@ -4,6 +4,14 @@ import { SKILLS } from './skills.js';
 import { STARTER } from './loot.js';
 import { mergeStatic } from './merge.js';
 
+// Weapon classes reshape the basic combo. Rapier: quick precise thrusts. Greatsword: slow, wide, heavy.
+export const CLASSES = {
+  sword: { name: 'Sword', dur: 1, dmg: 1, range: 0, arc: 1, kb: 1, crit: 0, move: 0.25, blade: [1, 1], poses: null },
+  rapier: { name: 'Rapier', dur: 0.72, dmg: 0.78, range: 0.4, arc: 0.55, kb: 0.6, crit: 10, move: 0.45, blade: [0.45, 1.18],
+    poses: [{ from: [-0.9, 0.4, -0.5], to: [-1.75, 0.1, -0.1] }, { from: [-0.9, -0.3, -0.6], to: [-1.75, -0.1, -0.1] }, { from: [-0.6, 0, -0.3], to: [-1.8, 0, 0] }] },
+  greatsword: { name: 'Greatsword', dur: 1.38, dmg: 1.65, range: 0.5, arc: 1.25, kb: 1.6, crit: 0, move: 0.12, blade: [2.1, 1.28], poses: null },
+};
+
 const SWINGS = [
   // arm euler from -> to, duration, damage, range, arc(rad), lunge, knockback
   { from: [-0.4, 1.3, -1.2], to: [-0.6, -1.4, -1.3], dur: 0.30, dmg: 18, range: 3.0, arc: 2.2, lunge: 5, kb: 5, sfx: 'swing' },
@@ -84,6 +92,7 @@ export class Player {
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.15, 0.03), bladeMat); blade.position.y = 0.75; sword.add(blade);
     const tipM = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 4), bladeMat); tipM.position.y = 1.42; tipM.rotation.y = Math.PI / 4; sword.add(tipM);
     sword.rotation.x = Math.PI / 2; // blade forward from fist
+    this.sword = sword;
     this.armR.hand.add(sword);
     this.swordBase = new THREE.Object3D(); this.swordBase.position.y = 0.3; sword.add(this.swordBase);
     this.swordTip = new THREE.Object3D(); this.swordTip.position.y = 1.45; sword.add(this.swordTip);
@@ -157,10 +166,12 @@ export class Player {
   masteryRank(id) { return Math.min(5, Math.floor((this.mastery[id] || 0) / 8)); }
   skillCooldown(def) { return def.cd * (1 - (this.weapon.cdr || 0) / 100) * (1 - this.masteryRank(def.id) * 0.06); }
   get atkMul() { return this.damageMul * (1 + (this.weapon.atk || 0) / 100); }
-  get critChance() { return 0.15 + (this.weapon.crit || 0) / 100; }
+  get critChance() { return 0.15 + ((this.weapon.crit || 0) + (CLASSES[this.weapon.cls || 'sword'].crit || 0)) / 100; }
 
   equip(w) {
     this.weapon = w;
+    const C = CLASSES[w.cls || 'sword'];
+    this.sword.scale.set(C.blade[0], C.blade[1], 1);
     this.bladeMat.emissive.setHex(w.color); this.trailMat.uniforms.uColor.value.setHex(w.color);
     this.light.color.setHex(w.color);
   }
@@ -226,7 +237,7 @@ export class Player {
     const ground = world.height(this.pos.x, this.pos.z);
     const inWater = ground < 0.15;
     if (inWater) speed *= 0.6;
-    if (this.attack) speed *= 0.25;
+    if (this.attack) speed *= CLASSES[this.weapon.cls || 'sword'].move;
     if (this.novaT) speed = 0;
     if (this.slowT > 0) speed *= 0.55;
     if (this.rootT > 0) speed = 0;
@@ -327,7 +338,9 @@ export class Player {
   }
 
   startSwing(i, game) {
-    const s = SWINGS[i];
+    const C = CLASSES[this.weapon.cls || 'sword'], base = SWINGS[i];
+    const s = { ...base, dur: base.dur * C.dur, dmg: base.dmg * C.dmg, range: base.range + C.range, arc: base.arc * C.arc, kb: base.kb * C.kb };
+    if (C.poses) { s.from = C.poses[i].from; s.to = C.poses[i].to; }
     this.comboIdx = i;
     this.attack = { i, t: 0, s, hit: false };
     this.queued = false;

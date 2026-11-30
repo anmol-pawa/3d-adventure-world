@@ -335,3 +335,5 @@ body.calm #btn-nova.ready, body.calm .pill-btn, body.calm #waypoint i { animatio
 .oath { margin: 0 0 6px; font-size: 13px; color: #ffb0a0; text-align: center; max-width: 320px; }
 #fallen { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 11px; opacity: .75; max-width: 520px; }
 #fallen b { width: 100%; text-align: center; color: #ff9a8a; letter-spacing: 1px; }
+
+.gear-hint { font-size: 11px; opacity: .7; margin: 0; }
