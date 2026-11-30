@@ -22,7 +22,7 @@ import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { clamp, damp, angleDamp } from './noise.js';
 import { occluderUniforms } from './occlusion.js';
-import { rollBoons } from './boons.js';
+import { rollBoons, BOONS } from './boons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -573,7 +573,12 @@ class Game {
       <div><span>Potions</span><b>${p.potions} / 5</b></div>
       <div><span>Play time</span><b>${fmtTime(this.runTime)}</b></div>
     </div>
-    <div class="boonlist">${p.boons.length ? p.boons.map((b) => `<span>${b}</span>`).join('') : '<em>No boons yet. Light a beacon to earn one.</em>'}</div>`;
+    <div class="boonlist">${p.boons.length ? p.boons.map((id) => { const b = BOONS.find((x) => x.id === id); return b ? `<button class="boon-chip" data-desc="${esc(b.desc)}">${b.icon} ${b.name}</button>` : ''; }).join('') : '<em>No boons yet. Light a beacon to earn one.</em>'}</div>
+    <p id="boon-detail" class="empty-note">${p.boons.length ? 'Tap a boon to see what it does.' : ''}</p>`;
+    $('tab-status').querySelectorAll('.boon-chip').forEach((c) => c.addEventListener('click', () => {
+      $('tab-status').querySelectorAll('.boon-chip').forEach((o) => o.classList.toggle('on', o === c));
+      $('boon-detail').textContent = c.textContent.trim() + ': ' + c.dataset.desc;
+    }));
     const sk = $('tab-skills'); sk.innerHTML = '';
     for (const id of SKILL_ORDER) {
       const d = SKILLS[id], ok = d.unlock <= p.level && (!d.requires || (p.weapon.cls || 'sword') === d.requires);
