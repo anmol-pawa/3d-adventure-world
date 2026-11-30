@@ -42,6 +42,10 @@
 - [x] Weather per floor: snowfall, petals, ash, star-glints (round soft particles)
 - [x] Forge: fuse 3 blades of one rarity into the next (weakest three used, gold cost)
 - [x] Bestiary in Records: kills per enemy type, lore + tip, hidden until met
-- [ ] Boss Rush mode (unlocked after Floor 5): fight all floor bosses back to back
+- [x] Boss Rush (unlocks after clearing Floor 5): 5 floor bosses back to back on their own islands, preset Lv25 hero, best time
 - [x] Frame-rate option: Auto (up to 120) / 60 / 30 (needs on-device check)
 - [x] Seren banter (boss, phase, beacon, low HP, revive, switch, gate) + Rising Arc from Floor 3
+- [ ] Game Center-style local leaderboard screen (daily + boss rush history)
+- [ ] Floor 6+ "cycle" variety: remix palettes and add elite enemy affixes (shielded, hasted, vampiric)
+- [ ] Settings: button size/opacity sliders for touch controls
+- [ ] Onboarding: interactive first-beacon tutorial with highlighted buttons

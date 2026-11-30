@@ -155,7 +155,8 @@ class Game {
     tap($('btn-slots-back'), () => this.toTitle());
     tap($('btn-import'), () => this.showImport());
     tap($('btn-daily'), () => this.startDaily());
-    tap($('btn-retry'), () => { if (this.daily) { this.startDaily(); return; } if (this.slot !== null && readSlot(this.slot)) this.loadGame(this.slot); else { this.resetRun(); this.start(); } });
+    tap($('btn-rush'), () => this.startBossRush());
+    tap($('btn-retry'), () => { if (this.rush) { this.startBossRush(); return; } if (this.daily) { this.startDaily(); return; } if (this.slot !== null && readSlot(this.slot)) this.loadGame(this.slot); else { this.resetRun(); this.start(); } });
     tap($('btn-go-title'), () => this.toTitle());
     tap($('btn-again'), () => this.start());
     tap($('btn-win-title'), () => this.toTitle());
@@ -262,7 +263,7 @@ class Game {
     this.clock.getDelta();
     this.syncSkillButtons();
     this.audio.setMood(this.floor - 1);
-    if (this.daily) { /* the Daily Trial shows its own banner */ }
+    if (this.daily || this.rush) { /* these modes show their own banners */ }
     else if (this.floorTime === 0 && this.tier === 0) this.briefing();
     else this.banner(`Floor ${this.floor}`, this.world.theme.name, 2);
   }
@@ -353,7 +354,7 @@ class Game {
   }
 
   newGame(slot, name, iron = false) {
-    this.slot = slot; this.floor = 1; this.daily = null;
+    this.slot = slot; this.floor = 1; this.daily = null; this.rush = null;
     this.resetRun();
     this.iron = !!iron;
     this.player.name = (name || 'Wanderer').trim().slice(0, 16) || 'Wanderer';
@@ -363,7 +364,7 @@ class Game {
 
   loadGame(slot) {
     const d = readSlot(slot); if (!d) return;
-    this.daily = null;
+    this.daily = null; this.rush = null;
     this.slot = slot; this.floor = d.floor || 1;
     this.resetRun();
     this.applySnapshot(d);
@@ -372,11 +373,14 @@ class Game {
   }
 
   toTitle() {
-    this.state = 'title'; this.slot = null; this.daily = null;
+    this.state = 'title'; this.slot = null; this.daily = null; this.rush = null;
     this.refreshTitle(); this.show('title');
   }
 
   refreshTitle() {
+    $('btn-rush').hidden = !store.get('rushUnlocked', false);
+    const rb = store.get('rushBest', 0);
+    $('btn-rush').innerHTML = `Boss Rush${rb ? ` <small>best ${Math.floor(rb / 60)}:${String(Math.floor(rb % 60)).padStart(2, '0')}</small>` : ''}`;
     const di = this.dailyInfo(), db = store.get('daily', {})[di.key];
     $('btn-daily').innerHTML = `Daily Trial <small>${di.mod.name}${db ? ` · best ${db.toLocaleString()}` : ''}</small>`;
     const fallen = store.get('fallen', []);
@@ -450,6 +454,34 @@ class Game {
     $('code-close').onclick = () => { box.hidden = true; };
   }
 
+  // ---------- Boss Rush: all five floor bosses back to back (unlocked after Floor 5)
+  startBossRush() {
+    this.daily = null; this.slot = null; this.iron = false;
+    this.rush = { round: 1, startT: 0 };
+    this.floor = 1; this.resetRun();
+    const p = this.player;
+    p.name = 'Challenger';
+    for (let i = 1; i < 25; i++) { p.level++; p.maxHp += 8; p.damageMul += 0.04; }
+    p.hp = p.maxHp; p.potions = 3; p.skillSlots = ['cascade', 'lance'];
+    p.equip(rollWeapon(5, { rarity: 3 }));
+    this.runTime = 0;
+    this.startRushRound();
+  }
+
+  startRushRound() {
+    const r = this.rush, p = this.player;
+    this.floor = r.round;
+    this.resetRun({ keepHero: true });
+    this.world.beacons.forEach((b, i) => this.world.lightBeacon(i));
+    this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
+    this.bossTriggered = true;
+    p.pos.set(0, this.world.height(0, 14), 14); p.yaw = Math.PI; p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
+    this.camYaw = 0; this.camTarget.copy(p.pos);
+    this.boss = this.spawnEnemy('warden', 0, -2, { tier: 0 });
+    this.state = 'playing'; this.start();
+    this.banner(`Boss Rush ${r.round} / 5`, `${this.boss.name} · ${this.world.theme.name}`, 2.5);
+  }
+
   // ---------- Daily Trial: same island + modifier for everyone today; no save slot
   dailyInfo() {
     const d = new Date(), key = `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
@@ -466,7 +498,7 @@ class Game {
 
   startDaily() {
     const info = this.dailyInfo();
-    this.daily = info; this.slot = null; this.iron = false; this.floor = info.floor;
+    this.daily = info; this.rush = null; this.slot = null; this.iron = false; this.floor = info.floor;
     this.resetRun();
     const p = this.player;
     p.name = 'Challenger';
@@ -1157,7 +1189,7 @@ class Game {
     this.player.gold += gold;
     if (e.cfg.boss) {
       this.hitstop = 0.4;
-      this.gateT = 2.5;
+      if (this.rush) this.rush.nextT = 3; else this.gateT = 2.5;
       this.banner(`${e.name} falls`, `Floor ${this.floor} cleared`, 3.2);
       this.audio.play('victory');
       for (const o of this.enemies) if (!o.dead && o !== e) o.die();
@@ -1662,6 +1694,7 @@ class Game {
       this.audio.combat = damp(this.audio.combat, clamp(threat, 0, 1), 1, dt);
       if (this.gameOverT > 0) { this.gameOverT -= dt; if (this.gameOverT <= 0) this.endRun(false); }
       if (this.gateT > 0) { this.gateT -= dt; if (this.gateT <= 0) this.openGate(true); }
+      if (this.rush?.nextT > 0) { this.rush.nextT -= dt; if (this.rush.nextT <= 0) { if (this.rush.round < 5) { this.rush.round++; this.startRushRound(); } else this.endRun(true); } }
       if (this.gate) this.updateGate(dt);
     } else if (this.state === 'title') {
       // slow cinematic orbit on the title screen
@@ -1704,6 +1737,19 @@ class Game {
       <div><span>Time</span><b>${time}</b></div><div><span>Hollow slain</span><b>${this.kills}</b></div>
       <div><span>Best combo</span><b>${this.maxCombo}</b></div><div><span>Beacons</span><b>${this.tier} / 3</b></div><div><span>Relics</span><b>${this.relicsFound} / ${this.world.relics.length}</b></div><div><span>Level</span><b>${lv}</b></div>`;
     $(won ? 'victory-stats' : 'gameover-stats').innerHTML = html;
+    if (this.rush) {
+      const t = Math.floor(this.runTime), time = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+      const prev = store.get('rushBest', 0), isBest = won && (!prev || this.runTime < prev);
+      if (isBest) store.set('rushBest', this.runTime);
+      const line = won ? `<p class="oath">All five floor bosses down in ${time}${isBest ? ' · new best!' : prev ? ` · best ${Math.floor(prev / 60)}:${String(Math.floor(prev % 60)).padStart(2, '0')}` : ''}</p>`
+        : `<p class="oath">Fell on round ${this.rush.round} of 5.</p>`;
+      $(won ? 'victory-stats' : 'gameover-stats').insertAdjacentHTML('afterbegin', line);
+      if (won) { $('victory-title').textContent = 'Boss Rush cleared'; $('btn-again').hidden = true; }
+      else { $('btn-retry').hidden = false; $('btn-retry').textContent = 'Retry Boss Rush'; }
+      this.show(won ? 'victory' : 'gameover');
+      return;
+    }
+    if (won && clearedFloor >= 5 && !store.get('rushUnlocked', false)) { store.set('rushUnlocked', true); this.banner('Boss Rush unlocked', 'Find it on the title screen', 3); }
     if (this.daily) {
       const best = store.get('daily', {});
       const prev = best[this.daily.key] || 0, sc = Math.round(this.score + (won ? Math.max(0, 600 - this.runTime) * 50 : 0));
