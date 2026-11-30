@@ -276,7 +276,7 @@ export class Player {
     const before = this.masteryRank(id);
     this.mastery[id] = (this.mastery[id] || 0) + 1;
     if (!this.isAlly && this.masteryRank(id) > before) game.banner(`${def.name} · Mastery ${this.masteryRank(id)}`, `+${this.masteryRank(id) * 8}% damage · −${this.masteryRank(id) * 6}% cooldown`, 2);
-    const target = game.nearestEnemy(this.pos, 8);
+    const target = game.aimTarget(this, 8);
     if (target) this.yaw = Math.atan2(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
     const f = this.forward();
     if (def.lunge) { this.vel.x = f.x * def.lunge; this.vel.z = f.z * def.lunge; }
@@ -326,7 +326,7 @@ export class Player {
     this.attack = { i, t: 0, s, hit: false };
     this.queued = false;
     // aim assist: snap toward nearest enemy in a generous cone/radius
-    const target = game.nearestEnemy(this.pos, 7);
+    const target = game.aimTarget(this, 7);
     let lunge = s.lunge;
     if (target) {
       this.yaw = Math.atan2(target.pos.x - this.pos.x, target.pos.z - this.pos.z);

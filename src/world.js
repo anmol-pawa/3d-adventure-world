@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createNoise2D, fbm, mulberry32, smoothstep, lerp } from './noise.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeOccluder } from './occlusion.js';
+import { makeOccluder, makeWindy, occluderUniforms } from './occlusion.js';
 
 export const WORLD_SIZE = 340;
 export const ISLAND_R = 150;
@@ -259,7 +259,7 @@ export class World {
     const c3 = new THREE.ConeGeometry(0.65, 1.5, 7); c3.translate(0, 4.4, 0);
     const paint = (g, hex) => { const col = new THREE.Color(hex); const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = col.r; a[i + 1] = col.g; a[i + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
     const pine = mergeGeometries([paint(trunk, this.theme.pine[0]), paint(c1, this.theme.pine[1]), paint(c2, this.theme.pine[2]), paint(c3, this.theme.pine[3])].map((g) => g.toNonIndexed()));
-    const treeMat = makeOccluder(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 }));
+    const treeMat = makeOccluder(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 }), [0.22, 5.0]);
     // --- round "ember" trees (autumn colors)
     const t2 = new THREE.CylinderGeometry(0.15, 0.25, 2, 5); t2.translate(0, 1, 0);
     const crown = new THREE.IcosahedronGeometry(1.5, 0); crown.translate(0, 2.9, 0);
@@ -315,7 +315,7 @@ export class World {
 
     // --- grass tufts (cheap: instanced tiny cones, no shadows)
     const grassGeo = new THREE.ConeGeometry(0.08, 0.6, 3); grassGeo.translate(0, 0.3, 0);
-    const grassMat = new THREE.MeshStandardMaterial({ color: this.theme.grass, flatShading: true, roughness: 1 });
+    const grassMat = makeWindy(new THREE.MeshStandardMaterial({ color: this.theme.grass, flatShading: true, roughness: 1 }), 0.28, 0.6);
     const N = 3500;
     const gim = new THREE.InstancedMesh(grassGeo, grassMat, N);
     let gi = 0; tries = 0;
@@ -466,6 +466,7 @@ export class World {
 
   update(dt, focus) {
     this.time += dt;
+    occluderUniforms.uTime.value = this.time;
     this.waterUniforms.uTime.value = this.time;
     this.skyUniforms.time.value = this.time;
     this.sky.position.copy(focus);

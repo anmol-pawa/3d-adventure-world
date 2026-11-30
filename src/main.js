@@ -200,7 +200,7 @@ class Game {
     this.pendingBoonT = 0;
     this.tut = { step: store.get('tutorialDone', false) ? 99 : 0, t: 0 };
     this.world.altarCrystal.material.emissiveIntensity = 0.4;
-    this.trial = null; this.boss = null; this.bossTriggered = false;
+    this.trial = null; this.boss = null; this.bossTriggered = false; this.lockTarget = null;
     this.spawnTimer = 6;
     if (!keepHero) { this.runTime = 0; this.score = 0; this.kills = 0; this.maxCombo = 0; }
     this.combo = 0; this.comboT = 0; this.floorTime = 0;
@@ -470,6 +470,43 @@ class Game {
     return a.pos.distanceTo(e.pos) < p.pos.distanceTo(e.pos) * 0.8 ? a : p;
   }
   hurtEntity(T, dmg, from, kb) { if (T === this.player) this.hurtPlayer(dmg, from, kb); else if (T === this.ally.body) this.ally.hurt(dmg, from, kb); }
+
+  aimTarget(entity, maxD) {
+    const L = this.lockTarget;
+    if (entity === this.player && L && !L.dead && L.pos.distanceTo(entity.pos) < maxD + 3) return L;
+    return this.nearestEnemy(entity.pos, maxD);
+  }
+
+  toggleLock() {
+    if (this.lockTarget) { this.lockTarget = null; this.audio.play('ui'); return; }
+    // prefer foes in front of the camera, then distance
+    const p = this.player.pos, fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);
+    let best = null, bs = Infinity;
+    for (const e of this.enemies) {
+      if (e.dead || e.state === 'spawn') continue;
+      const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 22) continue;
+      const score = d * (1.6 - (dx * fx + dz * fz) / (d || 1));
+      if (score < bs) { bs = score; best = e; }
+    }
+    this.lockTarget = best;
+    if (best) this.audio.play('enemyShoot');
+  }
+
+  updateLock() {
+    const L = this.lockTarget, el = $('reticle');
+    if (L && (L.dead || L.pos.distanceTo(this.player.pos) > 30)) {
+      // auto-advance to the next nearby foe when the target falls
+      const next = this.nearestEnemy(this.player.pos, 12);
+      this.lockTarget = next && !next.dead ? next : null;
+    }
+    $('btn-lock').classList.toggle('on', !!this.lockTarget);
+    if (!this.lockTarget || this.state !== 'playing') { el.style.opacity = 0; return; }
+    const t = this.lockTarget, v = new THREE.Vector3(t.pos.x, t.pos.y + 1.1 * t.cfg.scale, t.pos.z).project(this.camera);
+    if (v.z > 1) { el.style.opacity = 0; return; }
+    el.style.opacity = 1;
+    el.style.transform = `translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px) translate(-50%, -50%) rotate(${this.world.time * 60}deg)`;
+  }
 
   countAlive() { return this.enemies.filter((e) => !e.dead).length; }
 
@@ -1014,7 +1051,12 @@ class Game {
     this.camPitch = clamp(this.camPitch + inp.look.dy * 0.004 * sens * (this.settings.invert ? -1 : 1), 0.08, 1.1);
     this.lookIdle = lookActive ? 0 : this.lookIdle + dt;
     const speed = Math.hypot(p.vel.x, p.vel.z);
-    if (this.lookIdle > 1.2 && speed > 2 && !p.attack) this.camYaw = angleDamp(this.camYaw, p.yaw + Math.PI, 0.9, dt);
+    const L = this.lockTarget;
+    if (L && !L.dead) {
+      // keep the locked foe framed beyond the hero
+      const want = Math.atan2(p.pos.x - L.pos.x, p.pos.z - L.pos.z);
+      if (this.lookIdle > 0.4) this.camYaw = angleDamp(this.camYaw, want, 4, dt);
+    } else if (this.lookIdle > 1.2 && speed > 2 && !p.attack) this.camYaw = angleDamp(this.camYaw, p.yaw + Math.PI, 0.9, dt);
     const bossNear = this.boss && !this.boss.dead && this.boss.pos.distanceTo(p.pos) < 30;
     const targetDist = (bossNear ? 13 : 9.5) + (this.portrait ? 2.5 : 0);
     this.camDist = damp(this.camDist, targetDist, 2, dt);
@@ -1264,6 +1306,7 @@ class Game {
       }
       this.ally.update(sdt);
       if (this.input.consume('potion')) this.drinkPotion();
+      if (this.input.consume('lock')) this.toggleLock();
       const m = this.world.merchant, nearM = Math.hypot(this.player.pos.x - m.x, this.player.pos.z - m.z) < 3.4 && !this.player.dead;
       $('btn-trade').hidden = !nearM;
       if (nearM && this.input.consume('trade')) this.openShop();
@@ -1298,6 +1341,7 @@ class Game {
     if (this.state === 'playing' || this.state === 'paused') this.plates.update(this.enemies, this.player.pos); else this.plates.clear();
     this.updateHUD();
     this.updateWaypoint();
+    this.updateLock();
     if (this.frame % 2 === 0) this.drawMinimap();
     this.input.endFrame();
     this.composer.render();

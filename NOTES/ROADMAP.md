@@ -17,7 +17,8 @@
 - [x] Floor boss: 3 stacked HP bars (×3/×2/×1) + floor gate portal at the altar (persists in saves)
 - [x] Companion ally Seren from Floor 2: AI fights, dodges telegraphs, revives after 12 s; SWITCH bonus (+50%) for alternating hits; enemies target either
 - [x] Safe-zone altar plaza on every floor (enemies kept out) with a merchant: potions, ember tonic, whetstone/charm upgrades, smith blades; gold from kills + scrapping; quick-use potion button
-- [ ] Hi-res texture/lighting pass: grass wind sway shader, god rays, better water reflections
-- [ ] Lock-on target toggle + reticle
+- [x] Wind sway for grass + trees (vertex shader, instanced)
+- [ ] Lighting pass: god rays, water sun glint, footstep dust, hit sparks on terrain
+- [x] Lock-on (T / ⌖ button): reticle, camera framing, aim + skills target the lock, auto-advance on kill
 - [ ] Achievements + per-slot stats screen
 - [ ] Save export/import code (move saves between devices)

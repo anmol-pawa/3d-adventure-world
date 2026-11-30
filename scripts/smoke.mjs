@@ -30,7 +30,10 @@ results.newGame = await G(() => ({ slot: window.__game.slot, name: window.__game
 // combat + exp
 await G(() => { const g = window.__game, p = g.player.pos; g.spawnEnemy('husk', p.x + 3, p.z - 3); g.spawnEnemy('brute', p.x - 4, p.z - 4); g.spawnEnemy('wisp', p.x, p.z - 8); });
 await page.waitForFunction(() => window.__game.enemies.every((e) => e.state !== 'spawn'), null, { timeout: 30000 });
-await page.waitForTimeout(300); await shot('03-nameplates');
+await page.waitForTimeout(300);
+await page.keyboard.press('KeyT'); await page.waitForTimeout(300);
+results.lock = await G(() => ({ locked: !!window.__game.lockTarget, name: window.__game.lockTarget?.name }));
+await shot('03-nameplates');
 for (let i = 0; i < 6; i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(250); }
 await page.keyboard.press('KeyU'); await page.waitForTimeout(250); await shot('04-skill');
 results.combat = await G(() => ({ score: window.__game.score, kills: window.__game.kills, exp: window.__game.player.exp }));
