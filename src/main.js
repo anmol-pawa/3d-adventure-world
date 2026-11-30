@@ -11,6 +11,7 @@ import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
 import { hydrateFromNative, SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw, writeThumb, readThumb, deleteThumb } from './save.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { BESTIARY } from './bestiary.js';
+import { LORE } from './lore.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
 import { Companion, ALLY_NAME } from './companion.js';
@@ -1171,6 +1172,23 @@ class Game {
     if (q && q.kind === 'hunt' && q.have < q.need && e.type === q.type) { q.have++; if (q.have >= q.need) this.banner('Request complete', 'Return to the merchant for your reward', 2); }
   }
 
+  updateTablets() {
+    const p = this.player.pos, themeIdx = (this.floor - 1) % LORE.length;
+    let near = null;
+    for (const t of this.world.tablets) {
+      t.glyph.material.emissiveIntensity = 1.5 + Math.sin(this.world.time * 2 + t.idx) * 0.8;
+      if (Math.hypot(p.x - t.x, p.z - t.z) < 2.6) near = t;
+    }
+    const el = $('lore-card');
+    if (near) {
+      const key = `${themeIdx}:${near.idx}`;
+      this.ach.lore = this.ach.lore || {};
+      if (!this.ach.lore[key]) { this.ach.lore[key] = 1; this.audio.play('pickup'); this.save('lore'); }
+      if (el.dataset.key !== key) { el.dataset.key = key; el.innerHTML = `<small>Ancient tablet · ${Object.keys(this.ach.lore).length} / ${LORE.length * 2} read</small><p>${LORE[themeIdx][near.idx]}</p>`; }
+      el.classList.add('show');
+    } else { el.classList.remove('show'); el.dataset.key = ''; }
+  }
+
   updateQuest() {
     const q = this.quest, p = this.player.pos;
     if (q && q.kind === 'fetch' && !q.have && this.satchel) {
@@ -1311,6 +1329,8 @@ class Game {
   renderRecords() {
     const got = this.ach.got;
     $('tab-records').innerHTML = `<p class="empty-note">${Object.keys(got).length} / ${ACHIEVEMENTS.length} achievements · ${this.kills} Hollow slain · best combo ${this.maxCombo}</p>
+      <h3 class="rec-h">Lore · ${Object.keys(this.ach.lore || {}).length} / ${LORE.length * 2} tablets</h3>
+      <div class="beasts">${LORE.map((pair, ti) => pair.map((txt, j) => (this.ach.lore || {})[`${ti}:${j}`] ? `<div class="beast"><span>${txt}</span></div>` : '<div class="beast unknown"><b>???</b><span>An unread tablet.</span></div>').join('')).join('')}</div>
       <h3 class="rec-h">Bestiary</h3>
       <div class="beasts">${BESTIARY.map((b) => { const n = (this.ach.slain || {})[b.type] || 0; return n ? `<div class="beast"><b>${b.name}</b><small>${n} slain</small><span>${b.lore}</span><em>${b.tip}</em></div>` : '<div class="beast unknown"><b>???</b><span>Not yet encountered.</span></div>'; }).join('')}</div>
       <h3 class="rec-h">Achievements</h3>
@@ -1668,6 +1688,7 @@ class Game {
     dot(0, 0, 5, this.tier === 3 ? '#c080ff' : '#6a5a8a');
     for (const b of this.world.beacons) { dot(b.x, b.z, 6, b.lit ? '#ffa040' : '#2a2a3a'); ctx.strokeStyle = '#ffd090'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc((b.x - p.x) * k, (b.z - p.z) * k, 6, 0, Math.PI * 2); ctx.stroke(); }
     for (const r of this.world.relics) if (!r.taken && Math.hypot(r.x - p.x, r.z - p.z) < 45) dot(r.x, r.z, 3.5, '#40e0ff');
+    for (const t of this.world.tablets) if (Math.hypot(t.x - p.x, t.z - p.z) < 40) dot(t.x, t.z, 3, '#b0a0ff');
     if (this.quest?.kind === 'fetch' && !this.quest.have) dot(this.quest.x, this.quest.z, 4, '#60ff9a');
     for (const e of this.enemies) if (!e.dead) dot(e.pos.x, e.pos.z, e.cfg.boss ? 6 : 2.5, e.cfg.boss ? '#ff4020' : '#ff4a6a');
     ctx.restore();
@@ -1784,7 +1805,7 @@ class Game {
       this.updateProps(wdt);
       this.updateDebris(sdt);
       this.updateLoot(sdt);
-      if (this.frame % 3 === 0) this.updateQuest();
+      if (this.frame % 3 === 0) { this.updateQuest(); this.updateTablets(); }
       this.updateTutorial(dt);
       this.updateProgression(sdt);
       this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;

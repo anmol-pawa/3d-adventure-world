@@ -53,6 +53,6 @@
 - [x] Save slot thumbnails (192×108 JPEG captured right after render, ~5 KB)
 - [x] Enemy deaths shatter into tumbling, bouncing obsidian + glow shards (capped at 140)
 - [x] Status tab: named boon chips, tap for full description (skills/weapons already show full details)
-- [ ] Lore tablets: 2 per floor, readable stones that unlock Bestiary/world lore
+- [x] Lore tablets: 2 per floor (10 total), read by walking up, tracked in Records, shown on minimap when near
 - [ ] New Game+: after Floor 5, restart Floor 1 keeping level/gear with tougher Hollow and better drops
 - [ ] Seren gear: give the ally a weapon slot you can hand spare blades to

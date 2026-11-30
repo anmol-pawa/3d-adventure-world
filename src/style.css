@@ -413,3 +413,9 @@ body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important
 .screen .boon-chip { min-width: 0; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(255,160,64,.2); border: 1px solid rgba(255,160,64,.4); }
 .screen .boon-chip.on { background: rgba(255,160,64,.55); color: #fff; }
 #boon-detail { margin-top: 6px; text-align: center; }
+
+#lore-card { position: absolute; left: 50%; bottom: calc(96px + var(--sab)); transform: translate(-50%, 10px); width: min(440px, 60vw); padding: 12px 16px; border-radius: 14px; background: rgba(24,18,44,.88); border: 1px solid rgba(176,160,255,.45); text-align: center; opacity: 0; transition: all .35s; pointer-events: none; }
+#lore-card.show { opacity: 1; transform: translate(-50%, 0); }
+#lore-card small { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: #b0a0ff; }
+#lore-card p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; font-style: italic; }
+@media (orientation: landscape) { #lore-card { bottom: auto; top: calc(78px + var(--sat)); left: 44%; width: min(420px, 52vw); } }

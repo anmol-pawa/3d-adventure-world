@@ -47,6 +47,7 @@ export class World {
     this.buildBeacons();
     this.buildMotes();
     this.buildRelics();
+    this.buildTablets();
     this.restoreTarget = 0; this.restore = 0;
     this.palettes = this.theme.palettes;
     this.applyPalette(0);
@@ -82,6 +83,25 @@ export class World {
       g.position.set(x, h + 1.4, z);
       this.root.add(g);
       this.relics.push({ x, z, y: h + 1.4, group: g, gem, ring, taken: false });
+    }
+  }
+
+  buildTablets() {
+    const rand = this.rand, mat = new THREE.MeshStandardMaterial({ color: 0x8a8098, flatShading: true, roughness: 0.8 });
+    const rune = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x80d0ff, emissiveIntensity: 2 });
+    this.tablets = [];
+    let tries = 0;
+    while (this.tablets.length < 2 && tries++ < 3000) {
+      const a = rand() * Math.PI * 2, r = 25 + rand() * 90, x = Math.cos(a) * r, z = Math.sin(a) * r, h = this.height(x, z);
+      if (h < 2 || h > 15 || this.colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 2)) continue;
+      if (this.relics.some((o) => Math.hypot(o.x - x, o.z - z) < 20) || this.tablets.some((o) => Math.hypot(o.x - x, o.z - z) < 40)) continue;
+      const g = new THREE.Group();
+      const stone = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.2, 0.35), mat); stone.position.y = 1.1; stone.castShadow = true; g.add(stone);
+      const glyph = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), rune); glyph.position.set(0, 1.2, 0.18); g.add(glyph);
+      g.position.set(x, h - 0.1, z); g.rotation.y = rand() * Math.PI * 2;
+      this.root.add(g);
+      this.colliders.push({ x, z, r: 0.8 });
+      this.tablets.push({ x, z, idx: this.tablets.length, glyph });
     }
   }
 
