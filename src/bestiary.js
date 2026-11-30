@@ -4,6 +4,7 @@ export const BESTIARY = [
   { type: 'brute', name: 'Obsidian Brute', lore: 'Volcanic glass that remembers being a mountain.', tip: 'Shrugs off light hits. Dash out of its slam ring.' },
   { type: 'wisp', name: 'Gloom Wisp', lore: 'A cold light that hates warm ones.', tip: 'Swing at its orbs to parry them.' },
   { type: 'shard', name: 'Shardling', lore: 'A splinter of the Hollow that wants to be whole by breaking everything else.', tip: 'Its blast hurts other Hollow too. Lure it into a crowd.' },
+  { type: 'guard', name: 'Bulwark Husk', lore: 'A Husk that remembered it once had something to protect.', tip: 'Its shield blocks frontal hits. Flank it, or break the guard with a heavy blow.' },
   { type: 'rime', name: 'Rime Stalker', lore: 'It hunts by the warmth of your breath.', tip: 'Its bite slows you. Keep moving.' },
   { type: 'thorn', name: 'Thornling', lore: 'Roots that learned to walk underground.', tip: 'Step off the glowing circle before the spikes erupt.' },
   { type: 'imp', name: 'Cinder Imp', lore: 'A spark that never landed.', tip: 'Avoid the burning trail it leaves behind.' },

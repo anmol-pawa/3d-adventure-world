@@ -3,18 +3,19 @@ import { damp, angleDamp, clamp } from './noise.js';
 import { mergeStatic } from './merge.js';
 import { BAL } from './balance.js';
 
-const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling', rime: 'Rime Stalker', thorn: 'Thornling', imp: 'Cinder Imp', star: 'Star Wisp' };
+const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling', guard: 'Bulwark Husk', rime: 'Rime Stalker', thorn: 'Thornling', imp: 'Cinder Imp', star: 'Star Wisp' };
 // floor specials reuse a base rig
-const MODEL = { rime: 'husk', imp: 'husk', thorn: 'shard', star: 'wisp' };
-const BASE_LV = { husk: 1, brute: 4, wisp: 2, shard: 2, warden: 6, rime: 3, thorn: 3, imp: 3, star: 3 };
+const MODEL = { guard: 'husk', rime: 'husk', imp: 'husk', thorn: 'shard', star: 'wisp' };
+const BASE_LV = { guard: 3, husk: 1, brute: 4, wisp: 2, shard: 2, warden: 6, rime: 3, thorn: 3, imp: 3, star: 3 };
 export const BOSS_NAMES = ['The Warden', 'Rimebound Sentinel', 'Thornmother', 'Cinder Tyrant', 'Astral Colossus'];
-export const EXP = { husk: 20, brute: 60, wisp: 26, shard: 18, warden: 600, rime: 32, thorn: 30, imp: 28, star: 34 };
+export const EXP = { guard: 34, husk: 20, brute: 60, wisp: 26, shard: 18, warden: 600, rime: 32, thorn: 30, imp: 28, star: 34 };
 
 export const TELE = { highContrast: false };
 
 const TYPES = {
   husk:   { hp: 45,  speed: 3.6, radius: 0.55, scale: 1.0, dmg: 10, range: 1.7, windup: 0.55, cooldown: 1.2, score: 100, ember: 6, color: 0x8a3aff },
   brute:  { hp: 160, speed: 2.4, radius: 1.0,  scale: 1.75, dmg: 22, range: 2.9, windup: 0.95, cooldown: 2.0, score: 300, ember: 14, color: 0xff3a6a },
+  guard:  { hp: 70,  speed: 2.9, radius: 0.6, scale: 1.1, dmg: 14, range: 1.8, windup: 0.7, cooldown: 1.4, score: 180, ember: 8, color: 0xc0a0ff, shielded: true },
   rime:   { hp: 55,  speed: 5.4, radius: 0.55, scale: 1.0, dmg: 12, range: 1.8, windup: 0.4, cooldown: 1.0, score: 160, ember: 7, color: 0x80d8ff, onHit: 'slow' },
   imp:    { hp: 40,  speed: 5.0, radius: 0.45, scale: 0.75, dmg: 9, range: 1.6, windup: 0.4, cooldown: 0.9, score: 150, ember: 6, color: 0xff6020, trail: true },
   thorn:  { hp: 60,  speed: 0, radius: 0.6, scale: 1.1, dmg: 16, range: 14, windup: 0.95, cooldown: 2.4, score: 170, ember: 8, color: 0x70ff60, spikes: true },
@@ -153,6 +154,11 @@ export class Enemy {
     this.phase = 1; this.attackKind = null; this.strafe = Math.random() < 0.5 ? 1 : -1;
     this.m = buildModel(type, cfg);
     this.model = MODEL[type] || type;
+    if (cfg.shielded) {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.1, 0.12), new THREE.MeshStandardMaterial({ color: 0x5a5070, metalness: 0.7, roughness: 0.35, emissive: 0x402060, emissiveIntensity: 0.4, flatShading: true }));
+      sh.position.set(0.05, 1.05, 0.55); sh.castShadow = true;
+      this.m.body.add(sh); this.shieldMesh = sh; this.guardBroken = 0;
+    }
     game.scene.add(this.m.root);
     game.scene.add(this.m.tele);
     this.m.root.position.copy(this.pos);
@@ -178,6 +184,26 @@ export class Enemy {
 
   takeHit(dmg, dir, kb) {
     if (this.dead || this.state === 'spawn') return false;
+    if (this.cfg.shielded && !(this.guardBroken > 0) && dir) {
+      const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+      if (dir.x * fx + dir.z * fz < -0.35) {
+        // hit from the front: heavy blows break the guard, light ones bounce off
+        const g = this.game, sp = new THREE.Vector3(this.pos.x + fx * 0.8, this.pos.y + 1.1 * this.cfg.scale, this.pos.z + fz * 0.8);
+        if (kb >= 12) {
+          this.guardBroken = 3.5; this.shieldMesh.visible = false;
+          g.fx.emit(sp.x, sp.y, sp.z, { count: 40, color: 0xc0a0ff, speed: 8, size: 0.4, life: 0.5, gravity: 8 });
+          g.dmg.spawn(sp, 'GUARD BREAK', 'switch'); g.audio.play('shatter');
+          this.state = 'stagger'; this.t = 0; this.stagger = 1.2; this.hideTele();
+        } else {
+          dmg = Math.max(1, Math.round(dmg * 0.15));
+          g.fx.emit(sp.x, sp.y, sp.z, { count: 10, color: 0xffffff, speed: 6, size: 0.25, life: 0.25, gravity: 4 });
+          if (!this.blockFx || g.world.time - this.blockFx > 0.6) { this.blockFx = g.world.time; g.dmg.spawn(sp, 'BLOCK', 'parry'); }
+          this.hp -= dmg; this.flash = 0.05;
+          if (this.hp <= 0) { this.die(); return true; }
+          return false;
+        }
+      }
+    }
     if (this.shield > 0) {
       dmg = Math.round(dmg * 0.5); this.shield -= dmg;
       if (this.shield <= 0 && this.bubble) {
@@ -219,6 +245,7 @@ export class Enemy {
     const g = this.game, cfg = this.cfg, m = this.m;
     const player = this.target = g.targetFor(this);
     this.t += dt; this.flash = Math.max(0, this.flash - dt);
+    if (this.guardBroken > 0) { this.guardBroken -= dt; if (this.guardBroken <= 0 && this.shieldMesh) this.shieldMesh.visible = true; }
     this.cd = Math.max(0, this.cd - dt);
 
     if (this.state === 'dead') {

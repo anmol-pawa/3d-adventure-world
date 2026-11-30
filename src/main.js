@@ -1110,6 +1110,8 @@ class Game {
     // each floor mixes in its own special Hollow in place of some Husks/Wisps
     const sp = this.world.theme.special;
     if (sp && !opts.noSpecial && (type === 'husk' || type === 'wisp') && Math.random() < 0.4) type = sp;
+    // shield-bearers join from Floor 2
+    if (this.floor >= 2 && type === 'husk' && !opts.noSpecial && Math.random() < 0.2) type = 'guard';
     // the dark belongs to the Wisps
     if ((this.world.night || 0) > 0.5 && type === 'husk' && !opts.noSpecial && Math.random() < 0.4) type = 'wisp';
     // keep spawns on land
