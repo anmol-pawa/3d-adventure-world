@@ -162,8 +162,29 @@ export class Enemy {
 
   get alive() { return !this.dead; }
 
+  // elite affixes: shielded / hasted / vampiric
+  applyAffix(kind) {
+    this.affix = kind; this.name = { shielded: 'Shielded', hasted: 'Hasted', vampiric: 'Vampiric' }[kind] + ' ' + this.name;
+    this.exp *= 2; this.cfg.score *= 2; this.cfg.ember *= 2;
+    if (kind === 'hasted') { this.cfg.speed *= 1.5; this.cfg.cooldown *= 0.6; this.cfg.windup *= 0.75; }
+    if (kind === 'shielded') {
+      this.shield = this.maxHp * 0.4;
+      const bub = new THREE.Mesh(new THREE.IcosahedronGeometry(1.25, 1), new THREE.MeshBasicMaterial({ color: 0x80c8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, wireframe: true }));
+      bub.position.y = 1; this.m.root.add(bub); this.bubble = bub;
+    }
+    if (kind === 'vampiric') this.m.glowMat.emissive.setHex(0xff1030);
+  }
+
   takeHit(dmg, dir, kb) {
     if (this.dead || this.state === 'spawn') return false;
+    if (this.shield > 0) {
+      dmg = Math.round(dmg * 0.5); this.shield -= dmg;
+      if (this.shield <= 0 && this.bubble) {
+        this.m.root.remove(this.bubble); this.bubble.geometry.dispose(); this.bubble.material.dispose(); this.bubble = null;
+        this.game.fx.emit(this.pos.x, this.pos.y + 1.2, this.pos.z, { count: 40, color: 0x80c8ff, speed: 7, size: 0.4, life: 0.5 });
+        this.game.audio.play('shatter');
+      }
+    }
     this.hp -= dmg;
     this.flash = 0.12;
     const resist = this.cfg.boss ? 0.15 : this.type === 'brute' ? 0.45 : 1;
@@ -364,6 +385,7 @@ export class Enemy {
         if (this.type === 'brute') { g.shake(0.5); g.audio.play('slam'); g.shockwaves.spawn(hx, p.y, hz, { color: cfg.color, maxR: this.attackRadius(), life: 0.35 }); g.fx.ring(hx, p.y + 0.2, hz, { color: cfg.color, count: 24, speed: 8 }); }
         if (d < this.attackRadius() + T.radius) {
           g.hurtEntity(T, cfg.dmg, p, this.type === 'brute' ? 14 : 7);
+          if (this.affix === 'vampiric') { this.hp = Math.min(this.maxHp, this.hp + cfg.dmg * 0.6); g.fx.emit(this.pos.x, this.pos.y + 1.5, this.pos.z, { count: 10, color: 0xff2040, speed: 2, up: 2, size: 0.4, life: 0.6, gravity: -1 }); }
           if (cfg.onHit === 'slow' && T === g.player) g.applyStatus('slow', 2.5);
         }
         break;
@@ -528,6 +550,7 @@ export class Enemy {
       m.glowMat.emissiveIntensity = 2.5 + wind * 6 + (cfg.boss && this.phase === 2 ? Math.sin(tt * 8) * 1.5 + 1.5 : 0);
       if (m.orbit) m.orbit.rotation.y += dt * (this.phase === 2 ? 3 : 1.2);
     }
+    if (this.bubble) { this.bubble.rotation.y += dt; this.bubble.material.opacity = 0.15 + Math.sin(tt * 4) * 0.07; }
     // hit flash
     m.bodyMat.emissive.setHex(this.flash > 0 ? 0xffffff : 0x000000);
     m.bodyMat.emissiveIntensity = this.flash > 0 ? 1.2 : 0;

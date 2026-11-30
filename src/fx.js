@@ -161,7 +161,7 @@ export class Nameplates {
       seen.add(e);
       let el = this.map.get(e);
       if (!el) {
-        el = document.createElement('div'); el.className = 'plate';
+        el = document.createElement('div'); el.className = 'plate' + (e.affix ? ' elite' : '');
         el.innerHTML = `<div class="pn"><b>${e.name}</b> <i>Lv ${e.level}</i></div><div class="pb"><div></div></div>`;
         el._fill = el.querySelector('.pb div');
         this.container.appendChild(el); this.map.set(e, el);

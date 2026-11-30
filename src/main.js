@@ -944,6 +944,9 @@ class Game {
     for (let i = 0; i < 8 && this.world.height(x, z) < 0.8; i++) { x *= 0.85; z *= 0.85; }
     const e = new Enemy(this, type, x, z, { tier: this.tier, ...opts });
     if (this.daily?.mod.id === 'iron') { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); }
+    // elites: rare on floors 2-5, common from floor 6 on
+    const eliteChance = this.floor >= 6 ? 0.25 + Math.min(0.2, (this.floor - 6) * 0.03) : this.floor >= 2 ? 0.06 : 0;
+    if (!e.cfg.boss && !opts.noElite && Math.random() < eliteChance) e.applyAffix(['shielded', 'hasted', 'vampiric'][Math.floor(Math.random() * 3)]);
     this.enemies.push(e);
     return e;
   }
