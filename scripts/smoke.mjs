@@ -85,7 +85,12 @@ await G(() => { const g = window.__game; g.player.pos.set(0, g.world.altarY, 0.5
 await page.waitForFunction(() => window.__game.state === 'victory', null, { timeout: 60000 });
 await page.waitForTimeout(300); await shot('07-victory');
 await click('#btn-again'); await page.waitForTimeout(1500); await shot('08-floor2');
-results.floor2 = await G(() => ({ floor: window.__game.floor, theme: window.__game.world.theme.name, lit: window.__game.tier }));
+results.floor2 = await G(() => ({ floor: window.__game.floor, theme: window.__game.world.theme.name, lit: window.__game.tier, ally: window.__game.ally.active }));
+// the ally should fight on its own: spawn a husk next to it and let time pass without the hero attacking
+await G(() => { const g = window.__game, a = g.ally.body.pos; g.player.invuln = 999; g.allyTest = g.spawnEnemy('husk', a.x + 2, a.z + 2); });
+await page.waitForFunction(() => { const e = window.__game.allyTest; return e.dead || e.hp < e.maxHp; }, null, { timeout: 60000 });
+await shot('08b-ally');
+results.allyFights = await G(() => ({ enemyHp: window.__game.allyTest.hp, max: window.__game.allyTest.maxHp }));
 await page.reload(); await ready();
 await click('#btn-continue'); await page.waitForTimeout(500);
 results.floor2AfterReload = await G(() => ({ floor: window.__game.floor, level: window.__game.player.level }));

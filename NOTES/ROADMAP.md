@@ -15,7 +15,7 @@
 - [x] Skill mastery: skills rank up every 8 uses (max ★5): +8% dmg, −6% cooldown per rank
 - [x] Weapon loot (Common/Rare/Epic/Legendary; ATK, crit, skill-CD rolls), light-beam drops, Equipment tab with stat compare, 12-slot bag, saved per slot
 - [x] Floor boss: 3 stacked HP bars (×3/×2/×1) + floor gate portal at the altar (persists in saves)
-- [ ] Companion NPC ally on later floors (AI partner who fights alongside, switch-attack mechanic)
+- [x] Companion ally Seren from Floor 2: AI fights, dodges telegraphs, revives after 12 s; SWITCH bonus (+50%) for alternating hits; enemies target either
 - [ ] Safe-zone town hub between floors (shop to spend score/col on potions, upgrades)
 - [ ] Hi-res texture/lighting pass: grass wind sway shader, god rays, better water reflections
 - [ ] Lock-on target toggle + reticle

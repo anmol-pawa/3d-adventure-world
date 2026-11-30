@@ -164,7 +164,8 @@ export class Enemy {
   }
 
   update(dt) {
-    const g = this.game, player = g.player, cfg = this.cfg, m = this.m;
+    const g = this.game, cfg = this.cfg, m = this.m;
+    const player = this.target = g.targetFor(this);
     this.t += dt; this.flash = Math.max(0, this.flash - dt);
     this.cd = Math.max(0, this.cd - dt);
 
@@ -243,7 +244,7 @@ export class Enemy {
         const f = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
         this.vel.x = f.x * 22; this.vel.z = f.z * 22;
         if (Math.random() < 0.8) g.fx.emit(this.pos.x, this.pos.y + 1, this.pos.z, { count: 3, color: cfg.color, speed: 2, up: 1, size: 0.8, life: 0.5, gravity: 0, jitter: 2 });
-        if (dist < cfg.radius + player.radius + 0.6 && !this.chargeHit) { this.chargeHit = true; g.hurtPlayer(cfg.dmg, this.pos, 16); }
+        if (dist < cfg.radius + player.radius + 0.6 && !this.chargeHit) { this.chargeHit = true; g.hurtEntity(player, cfg.dmg, this.pos, 16); }
         if (this.t > 0.7) { this.state = 'recover'; this.t = 0; this.vel.multiplyScalar(0.2); }
         break;
       }
@@ -300,15 +301,16 @@ export class Enemy {
     switch (this.attackKind) {
       case 'melee': {
         const hx = p.x + f.x * this.teleOffset(), hz = p.z + f.z * this.teleOffset();
-        const d = Math.hypot(g.player.pos.x - hx, g.player.pos.z - hz);
+        const T = this.target || g.player;
+        const d = Math.hypot(T.pos.x - hx, T.pos.z - hz);
         this.vel.x += f.x * 6; this.vel.z += f.z * 6;
         if (this.type === 'brute') { g.shake(0.5); g.audio.play('slam'); g.shockwaves.spawn(hx, p.y, hz, { color: cfg.color, maxR: this.attackRadius(), life: 0.35 }); g.fx.ring(hx, p.y + 0.2, hz, { color: cfg.color, count: 24, speed: 8 }); }
-        if (d < this.attackRadius() + g.player.radius) g.hurtPlayer(cfg.dmg, p, this.type === 'brute' ? 14 : 7);
+        if (d < this.attackRadius() + T.radius) g.hurtEntity(T, cfg.dmg, p, this.type === 'brute' ? 14 : 7);
         break;
       }
       case 'shoot': {
         const n = 1;
-        for (let i = 0; i < n; i++) g.spawnProjectile(p.x, p.y + 2.2, p.z, g.player.pos, 13, cfg.dmg, cfg.color);
+        for (let i = 0; i < n; i++) g.spawnProjectile(p.x, p.y + 2.2, p.z, (this.target || g.player).pos, 13, cfg.dmg, cfg.color);
         g.audio.play('enemyShoot');
         break;
       }
@@ -318,8 +320,10 @@ export class Enemy {
         const cx = p.x + f.x * this.teleOffset(), cz = p.z + f.z * this.teleOffset();
         g.shockwaves.spawn(cx, p.y, cz, { color: cfg.color, maxR: r, life: 0.4 });
         g.fx.ring(cx, p.y + 0.3, cz, { color: cfg.color, count: 60, speed: r * 1.6, size: 0.8 });
-        const d = Math.hypot(g.player.pos.x - cx, g.player.pos.z - cz);
-        if (d < r && g.player.pos.y - g.world.height(g.player.pos.x, g.player.pos.z) < 0.8) g.hurtPlayer(cfg.dmg, p, 15);
+        for (const T of g.combatants()) {
+          const d = Math.hypot(T.pos.x - cx, T.pos.z - cz);
+          if (d < r && T.pos.y - g.world.height(T.pos.x, T.pos.z) < 0.8) g.hurtEntity(T, cfg.dmg, p, 15);
+        }
         // slam also sends a travelling ring hazard (jump over it!)
         if (this.attackKind === 'slam') g.spawnRingHazard(p.x, p.y, p.z, this.phase === 2 ? 2 : 1, cfg.dmg * 0.6, cfg.color);
         break;

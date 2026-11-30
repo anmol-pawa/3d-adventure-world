@@ -248,3 +248,9 @@ body.lefty #btn-nova svg { transform: scaleX(-1) rotate(-90deg); }
 #bossbar[data-seg="2"] .bar { background: #5a1010; } #bossbar[data-seg="2"] #boss-fill { background: linear-gradient(90deg, #c02060, #ff5a8a); }
 #bossbar[data-seg="1"] #boss-fill { background: linear-gradient(90deg, #a02020, #ff5a2a); }
 #boss-mult { position: absolute; right: -34px; bottom: -4px; font-size: 15px; font-style: italic; color: #ffd27a; text-shadow: 0 0 8px #f40; }
+
+#ally { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 10px; font-weight: 700; color: #8ff0e0; text-shadow: 0 1px 2px #000; }
+#ally .bar { width: min(18vw, 130px); height: 6px; }
+#ally .bar > div { background: linear-gradient(90deg, #20b0a0, #70f0d0); }
+#ally.down { opacity: .45; }
+.dmg.switch { font-size: 20px; font-style: italic; letter-spacing: 2px; color: #7fffe0; text-shadow: 0 2px 0 #024, 0 0 12px #2fd; }

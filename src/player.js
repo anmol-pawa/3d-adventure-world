@@ -274,14 +274,14 @@ export class Player {
     this.skillCd[id] = this.skillCooldown(def);
     const before = this.masteryRank(id);
     this.mastery[id] = (this.mastery[id] || 0) + 1;
-    if (this.masteryRank(id) > before) game.banner(`${def.name} · Mastery ${this.masteryRank(id)}`, `+${this.masteryRank(id) * 8}% damage · −${this.masteryRank(id) * 6}% cooldown`, 2);
+    if (!this.isAlly && this.masteryRank(id) > before) game.banner(`${def.name} · Mastery ${this.masteryRank(id)}`, `+${this.masteryRank(id) * 8}% damage · −${this.masteryRank(id) * 6}% cooldown`, 2);
     const target = game.nearestEnemy(this.pos, 8);
     if (target) this.yaw = Math.atan2(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
     const f = this.forward();
     if (def.lunge) { this.vel.x = f.x * def.lunge; this.vel.z = f.z * def.lunge; }
     const c = new THREE.Color(def.color);
     this.bladeMat.emissive.copy(c); this.trailMat.uniforms.uColor.value.copy(c);
-    game.skillCallout(def);
+    if (!this.isAlly) game.skillCallout(def);
   }
 
   // Skill playback: scripted hits, then a brief post-motion delay where the hero can't act.

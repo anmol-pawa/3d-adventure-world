@@ -11,6 +11,7 @@ import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
 import { SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo } from './save.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
+import { Companion, ALLY_NAME } from './companion.js';
 import { rollWeapon, dropChance, rarityOf, RARITIES, STARTER } from './loot.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -46,6 +47,7 @@ class Game {
     this.shockwaves = new Shockwaves(this.scene);
     this.dmg = new DamageNumbers($('dmg-layer'), this.camera);
     this.plates = new Nameplates($('dmg-layer'), this.camera);
+    this.ally = new Companion(this);
     this.audio = new Audio();
     this.input = new Input($('touch-layer'));
     this.audio.setMuted(store.get('muted', false));
@@ -205,6 +207,8 @@ class Game {
     this.gameOverT = 0; this.gateT = 0; this.cleared = false;
     if (this.gate) { this.scene.remove(this.gate.g); this.gate.g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); this.gate = null; }
     this.world.altarCrystal.visible = true;
+    this.ally.setActive(this.floor >= 2);
+    if (this.ally.active) this.ally.spawnNear(this.player.pos);
     this.updateHUD(true);
   }
 
@@ -214,7 +218,7 @@ class Game {
     this.input.reset();
     this.clock.getDelta();
     this.syncSkillButtons();
-    if (this.floorTime === 0 && this.tier === 0) this.banner(`Floor ${this.floor}`, `${this.world.theme.name} · Relight the three beacons`, 3);
+    if (this.floorTime === 0 && this.tier === 0) this.banner(`Floor ${this.floor}`, `${this.world.theme.name} · Relight the three beacons${this.floor === 2 ? ` · ${ALLY_NAME} joins your party!` : ''}`, 3.4);
     else this.banner(`Floor ${this.floor}`, this.world.theme.name, 2);
   }
   pause() { if (this.state !== 'playing') return; this.state = 'paused'; this.show('pause'); this.renderMenu(); }
@@ -261,6 +265,7 @@ class Game {
     if (d.cleared) this.openGate(false);
     this.score = d.score || 0; this.kills = d.kills || 0; this.maxCombo = d.maxCombo || 0; this.runTime = d.runTime || 0; this.floorTime = d.floorTime || 1;
     this.camYaw = p.yaw + Math.PI; this.camTarget.copy(p.pos);
+    if (this.ally.active) this.ally.spawnNear(p.pos);
   }
 
   save(reason = 'auto') {
@@ -431,6 +436,7 @@ class Game {
       this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 90, color: 0x80e0ff, speed: 4, up: 6, size: 0.45, life: 1.2, gravity: -2, jitter: 1.2 });
       this.shockwaves.spawn(p.pos.x, p.pos.y, p.pos.z, { color: 0x80e0ff, maxR: 5, life: 0.6 });
       this.syncSkillButtons();
+      if (this.ally.active) { const a = this.ally.body, frac = a.hp / a.maxHp; this.ally.scale(); a.hp = a.maxHp * frac; }
       this.save('level');
     }
   }
@@ -448,6 +454,17 @@ class Game {
     }
     return best;
   }
+  // who enemies can fight: the hero, plus the ally when present
+  combatants() { return this.ally.alive ? [this.player, this.ally.body] : [this.player]; }
+  targetFor(e) {
+    if (!this.ally.alive || e.cfg.boss && Math.random() < 0.5) return e.target && !e.target.dead && (e.target === this.player || this.ally.alive) ? e.target : this.player;
+    // sticky choice: re-evaluate occasionally, prefer whoever is closer
+    if (e.target && !e.target.dead && Math.random() > 0.02) return e.target;
+    const a = this.ally.body, p = this.player;
+    return a.pos.distanceTo(e.pos) < p.pos.distanceTo(e.pos) * 0.8 ? a : p;
+  }
+  hurtEntity(T, dmg, from, kb) { if (T === this.player) this.hurtPlayer(dmg, from, kb); else if (T === this.ally.body) this.ally.hurt(dmg, from, kb); }
+
   countAlive() { return this.enemies.filter((e) => !e.dead).length; }
 
   playerStrike(player, s) {
@@ -461,7 +478,12 @@ class Game {
       const dot = (dx * f.x + dz * f.z) / (d || 1);
       if (d > e.radius + 0.6 && dot < Math.cos(s.arc / 2)) continue;
       const isCrit = Math.random() < player.critChance;
-      const dmg = Math.round(s.dmg * player.atkMul * (isCrit ? 1.8 : 1) * (0.9 + Math.random() * 0.2));
+      // SWITCH: hitting a foe your partner struck in the last 1.5 s deals +50%
+      const now = this.world.time, partnerHit = player.isAlly ? e.lastHeroHit : e.lastAllyHit;
+      const isSwitch = this.ally.alive && partnerHit !== undefined && now - partnerHit < 1.5;
+      if (player.isAlly) e.lastAllyHit = now; else e.lastHeroHit = now;
+      const dmg = Math.round(s.dmg * player.atkMul * (isCrit ? 1.8 : 1) * (isSwitch ? 1.5 : 1) * (0.9 + Math.random() * 0.2));
+      if (isSwitch && now - (this.lastSwitchFx || 0) > 1.2) { this.lastSwitchFx = now; this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 2.4 * e.cfg.scale, e.pos.z), 'SWITCH!', 'switch'); this.audio.play('crit'); }
       const dir = new THREE.Vector3(dx, 0, dz).normalize();
       const killed = e.takeHit(dmg, dir, s.kb);
       if (s.stun && !killed && !e.cfg.boss) { e.state = 'stagger'; e.t = 0; e.stagger = s.stun; e.hideTele(); }
@@ -490,6 +512,7 @@ class Game {
       this.fx.ring(fx, player.pos.y + 0.2, fz, { count: 26, color: 0xffa040, speed: 7, size: 0.45, life: 0.35 });
       this.shockwaves.spawn(fx, player.pos.y, fz, { color: 0xffa040, maxR: 3, life: 0.3 });
     }
+    if (hitAny && player.isAlly) { this.audio.play('hit', 0.6); return; }
     if (hitAny) {
       this.hitstop = s.slam || crit ? 0.085 : 0.05;
       this.shake(s.slam ? 0.45 : 0.22);
@@ -982,6 +1005,10 @@ class Game {
         if (p.invuln <= 0) this.hurtPlayer(pr.dmg, pr.pos, 5);
         pr.life = 0;
       }
+      if (this.ally.alive && pr.life > 0) {
+        const a = this.ally.body;
+        if (Math.hypot(pr.pos.x - a.pos.x, pr.pos.y - (a.pos.y + 1), pr.pos.z - a.pos.z) < 0.9) { this.ally.hurt(pr.dmg, pr.pos, 5); pr.life = 0; }
+      }
       if (pr.pos.y < this.world.height(pr.pos.x, pr.pos.z)) pr.life = 0;
       if (pr.life <= 0) {
         this.fx.emit(pr.pos.x, pr.pos.y, pr.pos.z, { count: 10, color: pr.color, speed: 4, size: 0.35, life: 0.35 });
@@ -1101,6 +1128,8 @@ class Game {
     $('hp-text').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
     $('ember-fill').style.width = (p.ember / p.maxEmber) * 100 + '%';
     $('exp-fill').style.width = (p.exp / p.expToNext) * 100 + '%';
+    $('ally').hidden = !this.ally.active;
+    if (this.ally.active) { const a = this.ally.body; $('ally-fill').style.width = (a.hp / a.maxHp) * 100 + '%'; $('ally').classList.toggle('down', a.dead); }
     $('hero-tag').textContent = `${p.name || 'Wanderer'}  Lv ${p.level}`;
     $('btn-s1').style.setProperty('--cd', String((p.skillCd[p.skillSlots[0]] || 0) / (SKILLS[p.skillSlots[0]]?.cd || 1)));
     $('btn-s2').style.setProperty('--cd', String((p.skillCd[p.skillSlots[1]] || 0) / (SKILLS[p.skillSlots[1]]?.cd || 1)));
@@ -1176,6 +1205,7 @@ class Game {
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         if (this.enemies[i].update(sdt)) { this.enemies[i].dispose(); this.enemies.splice(i, 1); }
       }
+      this.ally.update(sdt);
       this.separateEnemies();
       this.updateProjectiles(sdt);
       this.updatePickups(sdt);
