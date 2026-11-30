@@ -1046,6 +1046,28 @@ class Game {
     }
   }
 
+  plungeImpact(player, fall) {
+    const p = player.pos, r = 4.5;
+    const dmgBase = Math.min(140, 40 + Math.max(0, fall) * 4);
+    this.audio.play('slam'); this.shake(0.9); this.hitstop = 0.08; this.vibrate(30);
+    this.shockwaves.spawn(p.x, p.y, p.z, { color: player.weapon.color, maxR: r + 1, life: 0.45 });
+    this.fx.ring(p.x, p.y + 0.3, p.z, { count: 50, color: player.weapon.color, speed: 12, size: 0.7, life: 0.5 });
+    this.fx.emit(p.x, p.y + 0.5, p.z, { count: 30, color: 0xc8b090, speed: 6, up: 5, size: 0.5, life: 0.7, gravity: 10 });
+    let hits = 0;
+    for (const e of this.enemies) {
+      if (e.dead || e.state === 'spawn') continue;
+      const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz);
+      if (d > r + e.radius) continue;
+      const dmg = Math.round(dmgBase * player.atkMul * (1 - d / (r * 2.5)));
+      const killed = e.takeHit(dmg, new THREE.Vector3(dx, 0, dz).normalize(), 12);
+      this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 1.5 * e.cfg.scale, e.pos.z), String(dmg), 'crit');
+      this.addCombo(dmg); hits++;
+      if (e.cfg.boss && !killed) this.checkBossPhase(e);
+    }
+    if (hits) this.dmg.spawn(new THREE.Vector3(p.x, p.y + 2.6, p.z), 'PLUNGE', 'switch');
+    player.invuln = Math.max(player.invuln, 0.3);
+  }
+
   perfectEvade() {
     const p = this.player;
     this.lastEvade = this.world.time; this.slowmo = 1.4;

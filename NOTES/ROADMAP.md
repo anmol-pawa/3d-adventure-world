@@ -61,5 +61,5 @@
 - [x] Help tab: controls (touch or keyboard) + how-it-works glossary
 - [x] Glide updrafts: warm columns by each beacon + below the peak; hover-steer inside, lift to column top
 - [x] Sky Relic above the highest peak (+10% dmg, +20 HP, 300 gold), saved per floor, achievement
-- [ ] Aerial attack: plunging strike when attacking while gliding (AoE on landing)
+- [x] Plunging strike: attack while gliding or >2 m up → dive (invulnerable), AoE on landing scaling with fall height
 - [ ] Chests guarded by elite packs (open with a hold), contain gold + guaranteed weapon

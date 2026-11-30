@@ -190,7 +190,7 @@ export class Player {
     this.pos.set(0, 6, 7); this.vel.set(0, 0, 0); this.yaw = Math.PI;
     this.hp = this.maxHp; this.ember = 0; this.attack = null; this.dashT = 0; this.dashCd = 0;
     this.invuln = 0; this.dead = false; this.novaT = 0; this.comboIdx = 0;
-    this.skill = null; this.postDelay = 0; this.slowT = 0; this.rootT = 0; this.gliding = false;
+    this.skill = null; this.postDelay = 0; this.slowT = 0; this.rootT = 0; this.gliding = false; this.plunge = null;
     this.root.visible = true;
   }
 
@@ -254,7 +254,13 @@ export class Player {
     for (const [i, act] of [[0, 'skill1'], [1, 'skill2']]) {
       if (input.consume(act)) { this.tryStartSkill(this.skillSlots[i], game); if (this.skill) return; }
     }
-    if (input.consume('attack') && !this.novaT) {
+    // plunging strike: attack while gliding or high in the air
+    if (!this.onGround && !this.plunge && !this.isAlly && (this.gliding || this.pos.y - world.height(this.pos.x, this.pos.z) > 2) && input.consume('attack')) {
+      this.plunge = { y0: this.pos.y }; this.gliding = false; this.attack = null;
+      this.vel.set(0, -32, 0); this.invuln = Math.max(this.invuln, 1);
+      game.audio.play('swing3');
+    }
+    if (input.consume('attack') && !this.novaT && !this.plunge) {
       if (!this.attack && this.dashT <= 0) this.startSwing(this.comboWindow > 0 ? (this.comboIdx + 1) % 3 : 0, game);
       else if (this.attack) this.queued = true;
     }
@@ -299,7 +305,10 @@ export class Player {
     world.collide(this.pos, this.radius);
 
     // vertical
-    if (this.gliding) {
+    if (this.plunge) {
+      this.vel.x = 0; this.vel.z = 0; this.vel.y = -32;
+      game.fx.emit(this.pos.x, this.pos.y + 1.5, this.pos.z, { count: 2, color: this.weapon.color, speed: 0.5, up: 2, size: 0.6, life: 0.3, gravity: 0 });
+    } else if (this.gliding) {
       const f = this.forward();
       const want = mag > 0.1 ? wish : f;
       // inside an updraft the glide slows to a steerable hover so the column can carry you up
@@ -318,6 +327,7 @@ export class Player {
     const g2 = Math.max(world.height(this.pos.x, this.pos.z), -0.6);
     if (this.pos.y <= g2) {
       if (!this.onGround && this.vel.y < -8) { game.audio.play('land'); game.fx.emit(this.pos.x, g2 + 0.1, this.pos.z, { count: 10, color: 0xd8c0a0, speed: 4, up: 0.5, size: 0.35, life: 0.4, gravity: 2 }); }
+      if (this.plunge) { game.plungeImpact(this, this.plunge.y0 - g2); this.plunge = null; }
       this.pos.y = g2; this.vel.y = 0; this.onGround = true; this.gliding = false;
     } else if (this.pos.y > g2 + 0.15) this.onGround = false;
 
@@ -432,7 +442,9 @@ export class Player {
 
     // right arm: idle hold vs swing keyframes
     const r = this.armR.pivot.rotation;
-    if (this.skill) {
+    if (this.plunge) {
+      r.set(-3.0, 0, -0.2); this.body.rotation.x = 0.5;
+    } else if (this.skill) {
       const def = this.skill.def, k = clamp(this.skill.t / def.dur, 0, 1);
       if (def.pose === 'spin') {
         r.set(-1.5, 0, -1.4);
