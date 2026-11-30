@@ -156,10 +156,11 @@ class Game {
     tap($('btn-slots-back'), () => this.toTitle());
     tap($('btn-import'), () => this.showImport());
     tap($('btn-daily'), () => this.startDaily());
+    tap($('btn-weekly'), () => this.startDaily(true));
     tap($('btn-rush'), () => this.startBossRush());
     tap($('btn-boards'), () => this.showBoards());
     tap($('btn-boards-back'), () => this.toTitle());
-    tap($('btn-retry'), () => { if (this.rush) { this.startBossRush(); return; } if (this.daily) { this.startDaily(); return; } if (this.slot !== null && readSlot(this.slot)) this.loadGame(this.slot); else { this.resetRun(); this.start(); } });
+    tap($('btn-retry'), () => { if (this.rush) { this.startBossRush(); return; } if (this.daily) { this.startDaily(this.daily.weekly); return; } if (this.slot !== null && readSlot(this.slot)) this.loadGame(this.slot); else { this.resetRun(); this.start(); } });
     tap($('btn-go-title'), () => this.toTitle());
     tap($('btn-again'), () => this.start());
     tap($('btn-win-title'), () => this.toTitle());
@@ -404,6 +405,8 @@ class Game {
     $('btn-rush').innerHTML = `Boss Rush${rb ? ` <small>best ${Math.floor(rb / 60)}:${String(Math.floor(rb % 60)).padStart(2, '0')}</small>` : ''}`;
     const di = this.dailyInfo(), db = store.get('daily', {})[di.key];
     $('btn-daily').innerHTML = `Daily Trial <small>${di.mod.name}${db ? ` · best ${db.toLocaleString()}` : ''}</small>`;
+    const wi = this.dailyInfo(true), wb = store.get('weekly', {})[wi.key];
+    $('btn-weekly').innerHTML = `Weekly Challenge <small>${wi.mod.name}${wb ? ` · best ${wb.toLocaleString()}` : ''}</small>`;
     const fallen = store.get('fallen', []);
     $('fallen').hidden = !fallen.length;
     if (fallen.length) $('fallen').innerHTML = `<b>Hall of the Fallen</b> ${fallen.slice(0, 5).map((f) => `<span>${esc(f.name)} · Lv ${f.level} · Floor ${f.floor}</span>`).join('')}`;
@@ -497,6 +500,7 @@ class Game {
     $('boards-body').innerHTML = `
       <div class="board"><h3>Best score</h3><p class="big">${store.get('best', 0).toLocaleString()}</p></div>
       <div class="board"><h3>Daily Trial</h3>${list(daily.map(([d, v]) => `<li${d === today ? ' class="today"' : ''}><span>${d}${d === today ? ' · today' : ''}</span><b>${v.toLocaleString()}</b></li>`), 'No Daily Trials played yet.')}</div>
+      <div class="board"><h3>Weekly Challenge</h3>${list(Object.entries(store.get('weekly', {})).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 8).map(([w, v]) => `<li><span>${w}</span><b>${v.toLocaleString()}</b></li>`), 'No Weekly Challenges played yet.')}</div>
       <div class="board"><h3>Boss Rush</h3>${list(rush.map((r) => `<li><span>${new Date(r.at).toLocaleDateString()}</span><b>${mmss(r.t)}</b></li>`), store.get('rushUnlocked', false) ? 'No clears yet.' : 'Clear Floor 5 to unlock Boss Rush.')}</div>
       <div class="board"><h3>Hall of the Fallen</h3>${list(fallen.map((f) => `<li><span>${esc(f.name)} · Lv ${f.level}</span><b>Floor ${f.floor}</b></li>`), 'No Iron Oath heroes have fallen.')}</div>`;
     this.show('boards');
@@ -532,8 +536,12 @@ class Game {
   }
 
   // ---------- Daily Trial: same island + modifier for everyone today; no save slot
-  dailyInfo() {
-    const d = new Date(), key = `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
+  hasMod(id) { return !!this.daily && this.daily.mods.some((m) => m.id === id); }
+
+  dailyInfo(weekly = false) {
+    const d = new Date();
+    let key = `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
+    if (weekly) { const jan1 = Date.UTC(d.getUTCFullYear(), 0, 1); key = `${d.getUTCFullYear()}-W${Math.floor((d - jan1) / 604800000) + 1}`; }
     let h = 2166136261; for (const c of key) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
     h = h >>> 0;
     const mods = [
@@ -542,11 +550,14 @@ class Game {
       { id: 'kindle', name: 'Kindled', desc: 'Ember Nova charges twice as fast.' },
       { id: 'iron', name: 'Ironhide', desc: 'Hollow have 50% more HP but drop double gold.' },
     ];
-    return { key, seed: 1000 + (h % 90000), floor: 1 + (h % 5), mod: mods[(h >>> 8) % mods.length] };
+    const m1 = mods[(h >>> 8) % mods.length];
+    if (!weekly) return { key, weekly, seed: 1000 + (h % 90000), floor: 1 + (h % 5), mod: m1, mods: [m1] };
+    const rest = mods.filter((m) => m !== m1), m2 = rest[(h >>> 16) % rest.length];
+    return { key, weekly, seed: 1000 + (h % 90000), floor: 3 + (h % 3), mod: { id: 'stack', name: `${m1.name} + ${m2.name}`, desc: `${m1.desc} ${m2.desc}` }, mods: [m1, m2] };
   }
 
-  startDaily() {
-    const info = this.dailyInfo();
+  startDaily(weekly = false) {
+    const info = this.dailyInfo(weekly);
     this.daily = info; this.rush = null; this.slot = null; this.iron = false; this.floor = info.floor;
     this.resetRun();
     const p = this.player;
@@ -554,11 +565,12 @@ class Game {
     for (let i = 1; i < 10; i++) { p.level++; p.maxHp += 8; p.damageMul += 0.04; }
     p.hp = p.maxHp; p.skillSlots = ['sweep', 'lance']; p.potions = 2;
     p.equip(rollWeapon(info.floor, { minRarity: 1 }));
-    if (info.mod.id === 'kindle') p.emberMul *= 2;
-    if (info.mod.id === 'glass') p.damageMul *= 1.5;
+    if (weekly) { for (let i = 0; i < 6; i++) { p.level++; p.maxHp += 8; p.damageMul += 0.04; } p.hp = p.maxHp; p.skillSlots = ['cascade', 'lance']; p.potions = 3; p.equip(rollWeapon(info.floor, { rarity: 2 })); }
+    if (this.hasMod('kindle')) p.emberMul *= 2;
+    if (this.hasMod('glass')) p.damageMul *= 1.5;
     this.state = 'playing';
     this.start();
-    this.banner(`Daily Trial · ${info.key}`, `${info.mod.name}: ${info.mod.desc}`, 3.5);
+    this.banner(`${weekly ? 'Weekly Challenge' : 'Daily Trial'} · ${info.key}`, `${info.mod.name}: ${info.mod.desc}`, 3.5);
   }
 
   // ---------- status menu (pause)
@@ -949,7 +961,7 @@ class Game {
       if (p.dashT > 0 && this.slowmo <= 0 && this.world.time - (this.lastEvade || -9) > 2) this.perfectEvade();
       return;
     }
-    dmg = Math.max(1, Math.round(dmg * (1 - p.armor) * (this.daily?.mod.id === 'glass' ? 1.5 : 1)));
+    dmg = Math.max(1, Math.round(dmg * (1 - p.armor) * (this.hasMod('glass') ? 1.5 : 1)));
     p.hp -= dmg; p.invuln = 0.8; p.hurtT = 0.8; p.lastHurt = 0;
     const dir = new THREE.Vector3(p.pos.x - from.x, 0, p.pos.z - from.z).normalize();
     p.vel.x += dir.x * kb; p.vel.z += dir.z * kb; p.vel.y = Math.max(p.vel.y, kb * 0.35);
@@ -1099,7 +1111,7 @@ class Game {
     // keep spawns on land
     for (let i = 0; i < 8 && this.world.height(x, z) < 0.8; i++) { x *= 0.85; z *= 0.85; }
     const e = new Enemy(this, type, x, z, { tier: this.tier, ...opts });
-    if (this.daily?.mod.id === 'iron') { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); }
+    if (this.hasMod('iron')) { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); }
     // elites: rare on floors 2-5, common from floor 6 on
     const eliteChance = this.floor >= 6 ? 0.25 + Math.min(0.2, (this.floor - 6) * 0.03) : this.floor >= 2 ? 0.06 : 0;
     if (!e.cfg.boss && !opts.noElite && Math.random() < eliteChance) e.applyAffix(['shielded', 'hasted', 'vampiric'][Math.floor(Math.random() * 3)]);
@@ -1487,7 +1499,7 @@ class Game {
     this.questKill(e);
     if (e.mimicOf) this.openChest(e.mimicOf, true);
     if (e.cfg.boss) this.unlock('boss');
-    const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4) * (this.iron ? 1.5 : 1) * (this.daily?.mod.id === 'iron' ? 2 : 1));
+    const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4) * (this.iron ? 1.5 : 1) * (this.hasMod('iron') ? 2 : 1));
     this.player.gold += gold;
     if (e.cfg.boss) {
       this.hitstop = 0.4;
@@ -1688,7 +1700,7 @@ class Game {
       this.spawnTimer -= dt;
       const cap = 3 + this.tier * 2;
       if (this.spawnTimer <= 0) {
-        this.spawnTimer = (9 + Math.random() * 6 - this.tier * 1.5) * (this.daily?.mod.id === 'swarm' ? 0.5 : 1);
+        this.spawnTimer = (9 + Math.random() * 6 - this.tier * 1.5) * (this.hasMod('swarm') ? 0.5 : 1);
         const roaming = this.enemies.filter((e) => !e.dead && !e.trial).length;
         if (roaming < cap) {
           const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 8;
@@ -2106,13 +2118,14 @@ class Game {
     }
     if (won && clearedFloor >= 5 && !store.get('rushUnlocked', false)) { store.set('rushUnlocked', true); this.banner('Boss Rush unlocked', 'Find it on the title screen', 3); }
     if (this.daily) {
-      const best = store.get('daily', {});
+      const bk = this.daily.weekly ? 'weekly' : 'daily', label = this.daily.weekly ? 'Weekly Challenge' : 'Daily Trial';
+      const best = store.get(bk, {});
       const prev = best[this.daily.key] || 0, sc = Math.round(this.score + (won ? Math.max(0, 600 - this.runTime) * 50 : 0));
-      if (sc > prev) { best[this.daily.key] = sc; store.set('daily', best); }
-      const line = `<p class="oath">Daily Trial ${this.daily.key} · ${this.daily.mod.name} · today's best ${Math.max(prev, sc).toLocaleString()}${sc > prev ? ' (new!)' : ''}</p>`;
+      if (sc > prev) { best[this.daily.key] = sc; store.set(bk, best); }
+      const line = `<p class="oath">${label} ${this.daily.key} · ${this.daily.mod.name} · ${this.daily.weekly ? 'this week' : 'today'}'s best ${Math.max(prev, sc).toLocaleString()}${sc > prev ? ' (new!)' : ''}</p>`;
       $(won ? 'victory-stats' : 'gameover-stats').insertAdjacentHTML('afterbegin', line);
-      if (won) { $('victory-title').textContent = 'Daily Trial cleared'; $('btn-again').hidden = true; }
-      else { $('btn-retry').hidden = false; $('btn-retry').textContent = 'Retry the Daily Trial'; }
+      if (won) { $('victory-title').textContent = `${label} cleared`; $('btn-again').hidden = true; }
+      else { $('btn-retry').hidden = false; $('btn-retry').textContent = `Retry the ${label}`; }
       this.show(won ? 'victory' : 'gameover');
       return;
     }
