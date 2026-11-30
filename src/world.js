@@ -20,11 +20,15 @@ function beaconSites(rand) {
 }
 
 export class World {
-  constructor(scene, floor = 1, seedOverride = null) {
+  constructor(scene, floor = 1, seedOverride = null, festive = false) {
     const seed = seedOverride ?? (floor === 1 ? 7 : 7 + floor * 101);
     this.seed = seed;
     this.scene = scene; this.floor = floor;
     this.theme = themeFor(floor);
+    // December on Emberfall Isle: snow and plaza lanterns
+    this.festiveWanted = !!festive;
+    this.festive = festive && this.theme.name === 'Emberfall Isle';
+    if (this.festive) this.theme = { ...this.theme, weather: 'snow' };
     this.root = new THREE.Group(); scene.add(this.root);
     this.noise = createNoise2D(seed);
     this.noise2 = createNoise2D(seed * 31 + 5);
@@ -541,6 +545,18 @@ export class World {
     fire.position.set(-11, this.flats[0].h - 0.05, -5); this.root.add(fire);
     this.bonfire = { x: -11, z: -5, flame, light: fl };
     this.colliders.push({ x: -11, z: -5, r: 0.9 });
+    if (this.festive) {
+      // a ring of paper lanterns strung around the plaza
+      const lanternGeo = new THREE.CylinderGeometry(0.28, 0.24, 0.55, 8);
+      const colors = [0xff5a3a, 0xffc040, 0x60e0a0, 0x7ab0ff];
+      const posts = new THREE.MeshStandardMaterial({ color: 0x5a3a24, flatShading: true });
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2, r = 13.5, x = Math.cos(a) * r, z = Math.sin(a) * r, y = this.height(x, z);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 3, 5), posts); post.position.set(x, y + 1.5, z); this.root.add(post);
+        const lan = new THREE.Mesh(lanternGeo, new THREE.MeshStandardMaterial({ color: 0x220a08, emissive: colors[i % 4], emissiveIntensity: 1.1 }));
+        lan.position.set(x, y + 3.15, z); this.root.add(lan);
+      }
+    }
     // safe-zone ring
     const ring = new THREE.Mesh(new THREE.RingGeometry(14.6, 15, 96), new THREE.MeshBasicMaterial({ color: 0x80e0ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = this.flats[0].h + 0.06; this.root.add(ring);

@@ -51,7 +51,8 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, 1200);
 
     this.floor = 1; this.slot = null; this.saveTimer = 30;
-    this.world = new World(this.scene, this.floor);
+    this.festive = store.get('seasonal', true) && new Date().getMonth() === 11;
+    this.world = new World(this.scene, this.floor, null, this.festive);
     this.player = new Player(this.scene);
     this.fx = new Particles(this.scene);
     this.shockwaves = new Shockwaves(this.scene);
@@ -203,6 +204,9 @@ class Game {
       el.addEventListener('input', () => { store.set(key, parseFloat(el.value)); applyBtns(); });
     }
     applyBtns();
+    const syncSeason = () => { $('opt-season').textContent = store.get('seasonal', true) ? 'On (December)' : 'Off'; };
+    tap($('opt-season'), () => { store.set('seasonal', !store.get('seasonal', true)); syncSeason(); this.festive = store.get('seasonal', true) && new Date().getMonth() === 11; if (this.world.festive !== this.festive && this.floor === 1) this.banner('Seasonal decorations', 'Applies the next time Floor 1 loads', 2); });
+    syncSeason();
     const syncFps = () => { $('opt-fps').textContent = this.fpsCap ? `${this.fpsCap} fps` : 'Auto (up to 120)'; };
     tap($('opt-fps'), () => { this.fpsCap = this.fpsCap === 0 ? 60 : this.fpsCap === 60 ? 30 : 0; store.set('fpsCap', this.fpsCap); syncFps(); });
     syncFps();
@@ -229,7 +233,7 @@ class Game {
   // ---------- run lifecycle
   resetRun({ keepHero = false } = {}) {
     const wantSeed = this.daily ? this.daily.seed : null;
-    if (this.world.floor !== this.floor || (this.world.seed !== (wantSeed ?? this.world.seed)) || (!this.daily && this.world.daily)) { this.rebuildWorld(wantSeed); this.world.daily = !!this.daily; }
+    if (this.world.floor !== this.floor || (this.world.seed !== (wantSeed ?? this.world.seed)) || (!this.daily && this.world.daily) || this.world.festiveWanted !== this.festive) { this.rebuildWorld(wantSeed); this.world.daily = !!this.daily; }
     for (const e of this.enemies) e.dispose();
     for (const p of this.projectiles) this.scene.remove(p.mesh);
     for (const p of this.pickups) this.scene.remove(p.mesh);
@@ -308,7 +312,7 @@ class Game {
   // ---------- floors, save slots, title flow
   rebuildWorld(seed = null) {
     this.world.dispose();
-    this.world = new World(this.scene, this.floor, seed);
+    this.world = new World(this.scene, this.floor, seed, this.festive);
     this.setupMinimap();
     this.resize();
   }

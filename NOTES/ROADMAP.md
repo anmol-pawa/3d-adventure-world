@@ -72,4 +72,4 @@
 - [x] Seren campfire talk: first rest on floors 2-5 plays a short conversation (once per floor, saved)
 - [x] Weekly Challenge: week-seeded floor 3-5, two stacked modifiers, Lv16 preset + Epic blade, weekly best on Records
 - [x] Result card image after each run (scene snapshot + stats); long-press to save, Share button where supported
-- [ ] Seasonal palette for December (snow on Emberfall, lanterns)
+- [x] December seasonal look on Floor 1: snowfall + colored plaza lanterns (Settings toggle, auto in December)
