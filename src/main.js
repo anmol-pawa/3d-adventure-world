@@ -320,7 +320,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared, skyRelic: !!this.world.skyRelic?.taken, ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
+      cleared: !!this.cleared, skyRelic: !!this.world.skyRelic?.taken, chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -337,6 +337,7 @@ class Game {
     this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
     (d.relics || []).forEach((t, i) => { const r = this.world.relics[i]; if (t && r) { r.taken = true; r.group.visible = false; } });
     this.relicsFound = this.world.relics.filter((r) => r.taken).length;
+    (d.chests || []).forEach((o, i) => { const c = this.world.chests[i]; if (o && c) { c.opened = true; c.woke = true; c.lidPivot.rotation.x = -1.9; } });
     if (d.skyRelic && this.world.skyRelic) { this.world.skyRelic.taken = true; this.world.skyRelic.group.visible = false; }
     if (d.pos) {
       p.pos.set(d.pos[0], 0, d.pos[2]);
@@ -1255,6 +1256,43 @@ class Game {
     } else { el.classList.remove('show'); el.dataset.key = ''; }
   }
 
+  updateChests(dt) {
+    const p = this.player;
+    for (const c of this.world.chests) {
+      if (c.opened) { c.lidPivot.rotation.x = damp(c.lidPivot.rotation.x, -1.9, 6, dt); continue; }
+      const d = Math.hypot(p.pos.x - c.x, p.pos.z - c.z);
+      if (!c.woke && d < 22) {
+        // an elite pack guards every chest
+        c.woke = true; c.guards = [];
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * Math.PI * 2;
+          const e = this.spawnEnemy(['husk', 'brute', 'wisp'][i], c.x + Math.cos(a) * 4, c.z + Math.sin(a) * 4, { noElite: true });
+          e.applyAffix(['shielded', 'hasted', 'vampiric'][Math.floor(Math.random() * 3)]); c.guards.push(e);
+        }
+        this.banner('Guarded chest', 'Defeat the elite guards to open it', 2);
+      }
+      const guarded = c.guards && c.guards.some((e) => !e.dead);
+      if (!guarded && c.woke && d < 2.2 && !p.dead) {
+        c.hold += dt;
+        $('chest-hold').hidden = false; $('chest-hold').style.setProperty('--k', String(Math.min(1, c.hold / 1.2)));
+        if (c.hold >= 1.2) this.openChest(c);
+      } else if (d < 2.6) { c.hold = 0; $('chest-hold').hidden = true; }
+    }
+    if (!this.world.chests.some((c) => !c.opened && c.woke && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.2)) $('chest-hold').hidden = true;
+  }
+
+  openChest(c) {
+    c.opened = true; $('chest-hold').hidden = true;
+    const p = this.player, gold = Math.round(200 * (1 + (this.floor - 1) * 0.6));
+    p.gold += gold;
+    const w = rollWeapon(this.floor, { minRarity: 1, luck: 0.8 });
+    if (p.inventory.length < 12) { p.inventory.push(w); this.lootToast(w); } else p.gold += this.scrapValue(w);
+    this.audio.play('victory'); this.shake(0.3);
+    this.fx.emit(c.x, this.world.height(c.x, c.z) + 1, c.z, { count: 80, color: 0xffd060, speed: 6, up: 6, size: 0.5, life: 1, gravity: 6 });
+    this.banner('Chest opened', `${gold} gold`, 1.8);
+    this.save('chest');
+  }
+
   updateQuest() {
     const q = this.quest, p = this.player.pos;
     if (q && q.kind === 'fetch' && !q.have && this.satchel) {
@@ -1769,6 +1807,7 @@ class Game {
     for (const r of this.world.relics) if (!r.taken && Math.hypot(r.x - p.x, r.z - p.z) < 45) dot(r.x, r.z, 3.5, '#40e0ff');
     for (const u of this.world.updrafts) if (Math.hypot(u.x - p.x, u.z - p.z) < 60) { ctx.strokeStyle = 'rgba(255,200,120,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc((u.x - p.x) * k, (u.z - p.z) * k, 3.5, 0, Math.PI * 2); ctx.stroke(); }
     if (this.world.skyRelic && !this.world.skyRelic.taken && Math.hypot(this.world.skyRelic.x - p.x, this.world.skyRelic.z - p.z) < 60) dot(this.world.skyRelic.x, this.world.skyRelic.z, 4.5, '#ffd080');
+    for (const c of this.world.chests) if (!c.opened && Math.hypot(c.x - p.x, c.z - p.z) < 50) { ctx.fillStyle = '#e0b050'; ctx.fillRect((c.x - p.x) * k - 3, (c.z - p.z) * k - 2.5, 6, 5); }
     for (const t of this.world.tablets) if (Math.hypot(t.x - p.x, t.z - p.z) < 40) dot(t.x, t.z, 3, '#b0a0ff');
     if (this.quest?.kind === 'fetch' && !this.quest.have) dot(this.quest.x, this.quest.z, 4, '#60ff9a');
     for (const e of this.enemies) if (!e.dead) dot(e.pos.x, e.pos.z, e.cfg.boss ? 6 : 2.5, e.cfg.boss ? '#ff4020' : '#ff4a6a');
@@ -1887,6 +1926,7 @@ class Game {
       this.updateDebris(sdt);
       this.updateLoot(sdt);
       if (this.frame % 3 === 0) { this.updateQuest(); this.updateTablets(); }
+      this.updateChests(sdt);
       this.updateTutorial(dt);
       this.updateProgression(sdt);
       this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;

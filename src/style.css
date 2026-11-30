@@ -425,3 +425,7 @@ body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important
 .board ol.plain { list-style: none; padding: 0; } .board ol.plain li b { color: var(--ink); font-weight: 600; font-size: 11px; }
 .tip { margin: 0 0 6px; font-size: 12px; line-height: 1.4; } .tip b { color: #ffd27a; }
 .screen .tabs { flex-wrap: wrap; justify-content: center; }
+
+#chest-hold { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px #000; }
+#chest-hold i { width: 120px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.5); overflow: hidden; position: relative; }
+#chest-hold i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #ffb040, #ffe090); transform-origin: left; transform: scaleX(var(--k, 0)); }

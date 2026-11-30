@@ -49,6 +49,7 @@ export class World {
     this.buildRelics();
     this.buildTablets();
     this.buildUpdrafts();
+    this.buildChests();
     this.restoreTarget = 0; this.restore = 0;
     this.palettes = this.theme.palettes;
     this.applyPalette(0);
@@ -134,7 +135,31 @@ export class World {
     this.skyRelic = { x: best.x, y: best.h + 16, z: best.z, group: g, gem, ring, taken: false };
   }
 
-  resetRelics() { for (const r of this.relics) { r.taken = false; r.group.visible = true; } if (this.skyRelic) { this.skyRelic.taken = false; this.skyRelic.group.visible = true; } }
+  buildChests() {
+    const rand = this.rand;
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6a4428, flatShading: true, roughness: 0.8 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe0b050, metalness: 0.8, roughness: 0.3, flatShading: true });
+    this.chests = [];
+    let tries = 0;
+    while (this.chests.length < 2 && tries++ < 3000) {
+      const a = rand() * Math.PI * 2, r = 40 + rand() * 80, x = Math.cos(a) * r, z = Math.sin(a) * r, h = this.height(x, z);
+      if (h < 2 || h > 13 || this.colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 2)) continue;
+      if (this.sites.some((b) => Math.hypot(b.x - x, b.z - z) < 22) || this.chests.some((o) => Math.hypot(o.x - x, o.z - z) < 50)) continue;
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.9), wood); base.position.y = 0.4; g.add(base);
+      const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.8, -0.45); g.add(lidPivot);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8, 1, false, 0, Math.PI), wood); lid.rotation.z = Math.PI / 2; lid.position.z = 0.45; lidPivot.add(lid);
+      for (const sx of [-0.55, 0.55]) { const band = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.84, 0.94), gold); band.position.set(sx, 0.4, 0); g.add(band); }
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.08), gold); lock.position.set(0, 0.7, 0.47); g.add(lock);
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      g.position.set(x, h, z); g.rotation.y = rand() * Math.PI * 2;
+      this.root.add(g);
+      this.colliders.push({ x, z, r: 0.9 });
+      this.chests.push({ x, z, idx: this.chests.length, group: g, lidPivot, woke: false, opened: false, hold: 0 });
+    }
+  }
+
+  resetRelics() { for (const r of this.relics) { r.taken = false; r.group.visible = true; } if (this.skyRelic) { this.skyRelic.taken = false; this.skyRelic.group.visible = true; } for (const c of this.chests || []) { c.woke = false; c.opened = false; c.hold = 0; c.lidPivot.rotation.x = 0; c.guards = null; } }
 
   rawHeight(x, z) {
     const d = Math.hypot(x, z) / ISLAND_R;
