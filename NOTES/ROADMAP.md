@@ -28,8 +28,8 @@
 - [x] Floor boss signatures: Frost Breath (slow cone), Bramble Chase (root spikes), Eruption (fire field + meteors), Starfall Blink (teleport + star ring); boss tinted per floor
 - [x] Floor briefing lore card on arrival (+ Seren intro on Floor 2)
 - [x] Perfect Evade: dash through an attack → 1.4 s world slow-mo, +20 ember, achievement
-- [ ] Balance pass: simulate a floor-1→3 run, tune HP/damage curves and drop rates
+- [ ] Balance pass (needs real-device playtesting): HP/damage curves, drop rates, EXP pacing
 - [x] Perf: merged static character meshes per material → busy-scene draw calls −42% (932→544 over 2 frames)
 - [x] Accessibility: reduce motion (defaults to iOS setting), large text, high-contrast striped telegraphs
 - [x] Iron Oath one-life slots: +50% gold/drops, save deleted on death, Hall of the Fallen on title
-- [ ] Daily challenge floor (seeded by date) with local leaderboard
+- [x] Daily Trial: date-seeded island + floor theme + modifier (Glass Cannon / Swarm / Kindled / Ironhide), preset Lv10 hero, per-day best score

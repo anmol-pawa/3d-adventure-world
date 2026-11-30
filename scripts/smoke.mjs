@@ -144,7 +144,7 @@ await click('#slot-list .slot:nth-child(3) [data-a=load]'); await page.waitForTi
 results.importCode = await G((c) => ({ codeLen: c.length, prefix: c.slice(0, 7), slot: window.__game.slot, floor: window.__game.floor, name: window.__game.player.name }), code);
 // bad code is rejected
 // game over -> continue from save
-await G(() => { const g = window.__game; g.player.invuln = 0; g.hurtPlayer(99999, g.player.pos.clone().add({ x: 1, y: 0, z: 0 })); });
+await G(() => { const g = window.__game; g.player.invuln = 0; g.player.revive = 0; g.player.dashT = 0; g.hurtPlayer(1e7, g.player.pos.clone().add({ x: 1, y: 0, z: 0 })); });
 await page.waitForFunction(() => window.__game.state === 'gameover', null, { timeout: 60000 });
 await click('#btn-retry'); await page.waitForTimeout(400);
 results.afterDeath = await G(() => ({ state: window.__game.state, floor: window.__game.floor, hp: window.__game.player.hp > 0 }));

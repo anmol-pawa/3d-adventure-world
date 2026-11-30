@@ -20,8 +20,9 @@ function beaconSites(rand) {
 }
 
 export class World {
-  constructor(scene, floor = 1) {
-    const seed = floor === 1 ? 7 : 7 + floor * 101;
+  constructor(scene, floor = 1, seedOverride = null) {
+    const seed = seedOverride ?? (floor === 1 ? 7 : 7 + floor * 101);
+    this.seed = seed;
     this.scene = scene; this.floor = floor;
     this.theme = themeFor(floor);
     this.root = new THREE.Group(); scene.add(this.root);

@@ -143,7 +143,8 @@ class Game {
     tap($('btn-continue'), () => { const i = lastSlot(); if (i !== null && readSlot(i)) this.loadGame(i); });
     tap($('btn-slots-back'), () => this.toTitle());
     tap($('btn-import'), () => this.showImport());
-    tap($('btn-retry'), () => { if (this.slot !== null && readSlot(this.slot)) this.loadGame(this.slot); else { this.resetRun(); this.start(); } });
+    tap($('btn-daily'), () => this.startDaily());
+    tap($('btn-retry'), () => { if (this.daily) { this.startDaily(); return; } if (this.slot !== null && readSlot(this.slot)) this.loadGame(this.slot); else { this.resetRun(); this.start(); } });
     tap($('btn-go-title'), () => this.toTitle());
     tap($('btn-again'), () => this.start());
     tap($('btn-win-title'), () => this.toTitle());
@@ -196,7 +197,8 @@ class Game {
 
   // ---------- run lifecycle
   resetRun({ keepHero = false } = {}) {
-    if (this.world.floor !== this.floor) this.rebuildWorld();
+    const wantSeed = this.daily ? this.daily.seed : null;
+    if (this.world.floor !== this.floor || (this.world.seed !== (wantSeed ?? this.world.seed)) || (!this.daily && this.world.daily)) { this.rebuildWorld(wantSeed); this.world.daily = !!this.daily; }
     for (const e of this.enemies) e.dispose();
     for (const p of this.projectiles) this.scene.remove(p.mesh);
     for (const p of this.pickups) this.scene.remove(p.mesh);
@@ -241,7 +243,8 @@ class Game {
     this.input.reset();
     this.clock.getDelta();
     this.syncSkillButtons();
-    if (this.floorTime === 0 && this.tier === 0) this.briefing();
+    if (this.daily) { /* the Daily Trial shows its own banner */ }
+    else if (this.floorTime === 0 && this.tier === 0) this.briefing();
     else this.banner(`Floor ${this.floor}`, this.world.theme.name, 2);
   }
   briefing() {
@@ -255,9 +258,9 @@ class Game {
   pause() { if (this.state !== 'playing') return; this.state = 'paused'; this.show('pause'); this.renderMenu(); }
 
   // ---------- floors, save slots, title flow
-  rebuildWorld() {
+  rebuildWorld(seed = null) {
     this.world.dispose();
-    this.world = new World(this.scene, this.floor);
+    this.world = new World(this.scene, this.floor, seed);
     this.setupMinimap();
     this.resize();
   }
@@ -316,7 +319,7 @@ class Game {
   }
 
   newGame(slot, name, iron = false) {
-    this.slot = slot; this.floor = 1;
+    this.slot = slot; this.floor = 1; this.daily = null;
     this.resetRun();
     this.iron = !!iron;
     this.player.name = (name || 'Wanderer').trim().slice(0, 16) || 'Wanderer';
@@ -326,6 +329,7 @@ class Game {
 
   loadGame(slot) {
     const d = readSlot(slot); if (!d) return;
+    this.daily = null;
     this.slot = slot; this.floor = d.floor || 1;
     this.resetRun();
     this.applySnapshot(d);
@@ -334,11 +338,13 @@ class Game {
   }
 
   toTitle() {
-    this.state = 'title'; this.slot = null;
+    this.state = 'title'; this.slot = null; this.daily = null;
     this.refreshTitle(); this.show('title');
   }
 
   refreshTitle() {
+    const di = this.dailyInfo(), db = store.get('daily', {})[di.key];
+    $('btn-daily').innerHTML = `Daily Trial <small>${di.mod.name}${db ? ` · best ${db.toLocaleString()}` : ''}</small>`;
     const fallen = store.get('fallen', []);
     $('fallen').hidden = !fallen.length;
     if (fallen.length) $('fallen').innerHTML = `<b>Hall of the Fallen</b> ${fallen.slice(0, 5).map((f) => `<span>${esc(f.name)} · Lv ${f.level} · Floor ${f.floor}</span>`).join('')}`;
@@ -408,6 +414,36 @@ class Game {
       writeRaw(+b.dataset.slot, d); box.hidden = true; this.showSlots();
     });
     $('code-close').onclick = () => { box.hidden = true; };
+  }
+
+  // ---------- Daily Trial: same island + modifier for everyone today; no save slot
+  dailyInfo() {
+    const d = new Date(), key = `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
+    let h = 2166136261; for (const c of key) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    h = h >>> 0;
+    const mods = [
+      { id: 'glass', name: 'Glass Cannon', desc: 'You deal and take 50% more damage.' },
+      { id: 'swarm', name: 'Swarm', desc: 'The Hollow come twice as often.' },
+      { id: 'kindle', name: 'Kindled', desc: 'Ember Nova charges twice as fast.' },
+      { id: 'iron', name: 'Ironhide', desc: 'Hollow have 50% more HP but drop double gold.' },
+    ];
+    return { key, seed: 1000 + (h % 90000), floor: 1 + (h % 5), mod: mods[(h >>> 8) % mods.length] };
+  }
+
+  startDaily() {
+    const info = this.dailyInfo();
+    this.daily = info; this.slot = null; this.iron = false; this.floor = info.floor;
+    this.resetRun();
+    const p = this.player;
+    p.name = 'Challenger';
+    for (let i = 1; i < 10; i++) { p.level++; p.maxHp += 8; p.damageMul += 0.04; }
+    p.hp = p.maxHp; p.skillSlots = ['sweep', 'lance']; p.potions = 2;
+    p.equip(rollWeapon(info.floor, { minRarity: 1 }));
+    if (info.mod.id === 'kindle') p.emberMul *= 2;
+    if (info.mod.id === 'glass') p.damageMul *= 1.5;
+    this.state = 'playing';
+    this.start();
+    this.banner(`Daily Trial · ${info.key}`, `${info.mod.name}: ${info.mod.desc}`, 3.5);
   }
 
   // ---------- status menu (pause)
@@ -745,7 +781,7 @@ class Game {
       if (p.dashT > 0 && this.slowmo <= 0 && this.world.time - (this.lastEvade || -9) > 2) this.perfectEvade();
       return;
     }
-    dmg = Math.max(1, Math.round(dmg * (1 - p.armor)));
+    dmg = Math.max(1, Math.round(dmg * (1 - p.armor) * (this.daily?.mod.id === 'glass' ? 1.5 : 1)));
     p.hp -= dmg; p.invuln = 0.8; p.hurtT = 0.8; p.lastHurt = 0;
     const dir = new THREE.Vector3(p.pos.x - from.x, 0, p.pos.z - from.z).normalize();
     p.vel.x += dir.x * kb; p.vel.z += dir.z * kb; p.vel.y = Math.max(p.vel.y, kb * 0.35);
@@ -838,6 +874,7 @@ class Game {
     // keep spawns on land
     for (let i = 0; i < 8 && this.world.height(x, z) < 0.8; i++) { x *= 0.85; z *= 0.85; }
     const e = new Enemy(this, type, x, z, { tier: this.tier, ...opts });
+    if (this.daily?.mod.id === 'iron') { e.hp = e.maxHp = Math.round(e.maxHp * 1.5); }
     this.enemies.push(e);
     return e;
   }
@@ -1003,7 +1040,7 @@ class Game {
     this.gainExp(e.exp);
     this.unlock('first');
     if (e.cfg.boss) this.unlock('boss');
-    const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4) * (this.iron ? 1.5 : 1));
+    const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4) * (this.iron ? 1.5 : 1) * (this.daily?.mod.id === 'iron' ? 2 : 1));
     this.player.gold += gold;
     if (e.cfg.boss) {
       this.hitstop = 0.4;
@@ -1181,7 +1218,7 @@ class Game {
       this.spawnTimer -= dt;
       const cap = 3 + this.tier * 2;
       if (this.spawnTimer <= 0) {
-        this.spawnTimer = 9 + Math.random() * 6 - this.tier * 1.5;
+        this.spawnTimer = (9 + Math.random() * 6 - this.tier * 1.5) * (this.daily?.mod.id === 'swarm' ? 0.5 : 1);
         const roaming = this.enemies.filter((e) => !e.dead && !e.trial).length;
         if (roaming < cap) {
           const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 8;
@@ -1538,6 +1575,18 @@ class Game {
       <div><span>Time</span><b>${time}</b></div><div><span>Hollow slain</span><b>${this.kills}</b></div>
       <div><span>Best combo</span><b>${this.maxCombo}</b></div><div><span>Beacons</span><b>${this.tier} / 3</b></div><div><span>Relics</span><b>${this.relicsFound} / ${this.world.relics.length}</b></div><div><span>Level</span><b>${lv}</b></div>`;
     $(won ? 'victory-stats' : 'gameover-stats').innerHTML = html;
+    if (this.daily) {
+      const best = store.get('daily', {});
+      const prev = best[this.daily.key] || 0, sc = Math.round(this.score + (won ? Math.max(0, 600 - this.runTime) * 50 : 0));
+      if (sc > prev) { best[this.daily.key] = sc; store.set('daily', best); }
+      const line = `<p class="oath">Daily Trial ${this.daily.key} · ${this.daily.mod.name} · today's best ${Math.max(prev, sc).toLocaleString()}${sc > prev ? ' (new!)' : ''}</p>`;
+      $(won ? 'victory-stats' : 'gameover-stats').insertAdjacentHTML('afterbegin', line);
+      if (won) { $('victory-title').textContent = 'Daily Trial cleared'; $('btn-again').hidden = true; }
+      else { $('btn-retry').hidden = false; $('btn-retry').textContent = 'Retry the Daily Trial'; }
+      this.show(won ? 'victory' : 'gameover');
+      return;
+    }
+    $('btn-again').hidden = false;
     if (won) {
       $('victory-title').textContent = `Floor ${clearedFloor} cleared`;
       // build the next floor behind the results screen and save, so quitting here keeps the progress
