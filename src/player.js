@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { damp, angleDamp, clamp } from './noise.js';
 import { SKILLS } from './skills.js';
 import { STARTER } from './loot.js';
+import { mergeStatic } from './merge.js';
 
 const SWINGS = [
   // arm euler from -> to, duration, damage, range, arc(rad), lunge, knockback
@@ -93,6 +94,8 @@ export class Player {
     this.cape = cape; this.capeBase = capeGeo.attributes.position.array.slice();
 
     root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+    // fewer draw calls: merge static pieces per material (cape + blade stay separate)
+    mergeStatic(root, new Set([cape, blade, tipM]));
     // ember aura light carried by the hero so the hero pops at dusk
     this.light = new THREE.PointLight(0xff9a50, 6, 9, 1.5); this.light.position.y = 1.6; root.add(this.light);
     this.root = root; this.body = body;

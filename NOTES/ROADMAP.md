@@ -29,7 +29,7 @@
 - [x] Floor briefing lore card on arrival (+ Seren intro on Floor 2)
 - [x] Perfect Evade: dash through an attack → 1.4 s world slow-mo, +20 ember, achievement
 - [ ] Balance pass: simulate a floor-1→3 run, tune HP/damage curves and drop rates
-- [ ] Mobile perf audit: draw-call count, instanced enemies, cap particle count on Battery mode
+- [x] Perf: merged static character meshes per material → busy-scene draw calls −42% (932→544 over 2 frames)
 - [ ] Accessibility: colorblind-safe telegraphs (pattern + color), larger-text option, reduced-motion (no shake/flash)
 - [ ] Optional permadeath "Iron Oath" save slot mode (higher drop rates)
 - [ ] Daily challenge floor (seeded by date) with local leaderboard

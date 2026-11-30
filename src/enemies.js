@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { damp, angleDamp, clamp } from './noise.js';
+import { mergeStatic } from './merge.js';
 
 const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling', rime: 'Rime Stalker', thorn: 'Thornling', imp: 'Cinder Imp', star: 'Star Wisp' };
 // floor specials reuse a base rig
@@ -101,6 +102,7 @@ function buildModel(realType, cfg) {
     }
     for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.16, 0.24, 0.8, 5), bodyMat, sx * 0.3, 0.38, 0);
   }
+  mergeStatic(root, new Set([parts.core, parts.head].filter(Boolean)));
   root.scale.setScalar(cfg.scale);
   // telegraph ring on the ground (shows attack area during windup)
   const tele = new THREE.Mesh(new THREE.RingGeometry(0.0, 1, 32), new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
