@@ -54,5 +54,8 @@
 - [x] Enemy deaths shatter into tumbling, bouncing obsidian + glow shards (capped at 140)
 - [x] Status tab: named boon chips, tap for full description (skills/weapons already show full details)
 - [x] Lore tablets: 2 per floor (10 total), read by walking up, tracked in Records, shown on minimap when near
-- [ ] New Game+: after Floor 5, restart Floor 1 keeping level/gear with tougher Hollow and better drops
-- [ ] Seren gear: give the ally a weapon slot you can hand spare blades to
+- [x] New Game+ covered by endless ascent: Floor 6+ cycles themes with stronger Hollow, more elites, better drops, keeping level/gear
+- [x] Seren gear: "Give to Seren" hands her a blade (stats + class + color), her old blade returns to your bag, saved per slot
+- [ ] Skill combos: chaining two different Sword Skills within 1 s grants a "Skill Connect" damage bonus
+- [ ] Mount/glider traversal on large floors (ember glider from cliffs)
+- [ ] In-game help page (controls, systems glossary) reachable from the menu

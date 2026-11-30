@@ -320,7 +320,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared, ach: this.ach, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
+      cleared: !!this.cleared, ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -346,6 +346,8 @@ class Game {
     p.yaw = d.yaw ?? Math.PI;
     this.ach = d.ach || { got: {}, parries: 0, switches: 0 };
     this.iron = !!d.iron;
+    this.ally.weapon = d.allyWeapon || null;
+    if (this.ally.weapon) this.ally.body.equip(this.ally.weapon);
     this.quest = d.quest || null; this.questsDone = d.questsDone || 0;
     if (this.quest) this.placeSatchel();
     if (d.cleared) this.openGate(false);
@@ -368,6 +370,7 @@ class Game {
   }
 
   newGame(slot, name, iron = false) {
+    this.ally.weapon = null; this.ally.body.equip({ uid: 'ally', name: 'Tidesong', rarity: 'rare', atk: 0, crit: 5, cdr: 0, color: 0x50e0ff });
     this.slot = slot; this.floor = 1; this.daily = null; this.rush = null;
     this.resetRun();
     this.iron = !!iron;
@@ -606,14 +609,24 @@ class Game {
       return `<div class="gear ${equipped ? 'equipped' : ''}" style="--rc:${r.css}" data-uid="${w.uid}">
         <div class="g-name"><b>${esc(w.name)}</b><small>${r.name} ${CLASS_NAMES[w.cls || 'sword']}${equipped ? ' · Equipped' : ''}</small></div>
         <div class="g-stats"><span>ATK +${w.atk}% ${diff('atk')}</span><span>Crit +${w.crit}% ${diff('crit')}</span><span>Skill CD −${w.cdr}% ${diff('cdr')}</span></div>
-        ${equipped ? '' : '<div class="g-act"><button data-a="eq">Equip</button><button data-a="drop">Scrap +${this.scrapValue(w)}g</button></div>'}
+        ${equipped ? '' : `<div class="g-act"><button data-a="eq">Equip</button>${this.ally.active ? '<button data-a="give">Give to Seren</button>' : ''}<button data-a="drop">Scrap +${this.scrapValue(w)}g</button></div>`}
       </div>`;
     };
-    el.innerHTML = card(p.weapon, true) + (p.inventory.length ? `<div class="gear-list">${p.inventory.map((w) => card(w, false)).join('')}</div>` : '<p class="empty-note">No spare weapons yet. Hollow sometimes drop blades, and floor bosses always do.</p>') + `<p class="empty-note">Bag ${p.inventory.length} / 12</p><p class="gear-hint">Sword: balanced · Rapier: fast thrusts, +10% crit · Greatsword: slow, wide, heavy hits</p>`;
+    const allyW = this.ally.active ? `<p class="empty-note">Seren wields <b style="color:${rarityOf(this.ally.body.weapon).css}">${esc(this.ally.body.weapon.name)}</b> (ATK +${this.ally.body.weapon.atk}%)</p>` : '';
+    el.innerHTML = card(p.weapon, true) + allyW + (p.inventory.length ? `<div class="gear-list">${p.inventory.map((w) => card(w, false)).join('')}</div>` : '<p class="empty-note">No spare weapons yet. Hollow sometimes drop blades, and floor bosses always do.</p>') + `<p class="empty-note">Bag ${p.inventory.length} / 12</p><p class="gear-hint">Sword: balanced · Rapier: fast thrusts, +10% crit · Greatsword: slow, wide, heavy hits · Dual Blades: fast and wide, unlock Twin Tempest</p>`;
     el.querySelectorAll('.gear[data-uid]').forEach((g) => {
       const w = p.inventory.find((x) => x.uid === g.dataset.uid); if (!w) return;
       g.querySelector('[data-a=eq]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); if (p.weapon.uid !== 'starter') p.inventory.push(p.weapon); p.equip(w); this.audio.play('ui'); this.renderEquipment(); this.syncSkillButtons();
         if (w.cls === 'dual' && !p.skillSlots.includes('tempest')) this.banner('Dual Blades', 'Sword Skill unlocked: Twin Tempest (equip it in Sword Skills)', 2.6); };
+      const give = g.querySelector('[data-a=give]');
+      if (give) give.onclick = () => {
+        const a = this.ally.body;
+        p.inventory = p.inventory.filter((x) => x !== w);
+        if (a.weapon.uid !== 'ally' && p.inventory.length < 12) p.inventory.push(a.weapon); // her old blade comes back to you
+        a.equip(w); this.ally.weapon = w;
+        this.audio.play('heal'); this.ally.say('back', true);
+        this.renderEquipment();
+      };
       g.querySelector('[data-a=drop]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); p.gold += this.scrapValue(w); this.audio.play('pickup'); this.renderEquipment(); };
     });
   }
