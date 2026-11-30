@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { damp, angleDamp, clamp } from './noise.js';
 import { SKILLS } from './skills.js';
+import { STARTER } from './loot.js';
 
 const SWINGS = [
   // arm euler from -> to, duration, damage, range, arc(rad), lunge, knockback
@@ -145,6 +146,19 @@ export class Player {
     this.maxHp = 100; this.boons = [];
     this.level = 1; this.exp = 0;
     this.skillSlots = ['sweep', null]; this.skillCd = {};
+    this.mastery = {}; // skill id -> uses
+    this.weapon = { ...STARTER }; this.inventory = [];
+  }
+
+  masteryRank(id) { return Math.min(5, Math.floor((this.mastery[id] || 0) / 8)); }
+  skillCooldown(def) { return def.cd * (1 - (this.weapon.cdr || 0) / 100) * (1 - this.masteryRank(def.id) * 0.06); }
+  get atkMul() { return this.damageMul * (1 + (this.weapon.atk || 0) / 100); }
+  get critChance() { return 0.15 + (this.weapon.crit || 0) / 100; }
+
+  equip(w) {
+    this.weapon = w;
+    this.bladeMat.emissive.setHex(w.color); this.trailMat.uniforms.uColor.value.setHex(w.color);
+    this.light.color.setHex(w.color);
   }
 
   get expToNext() { return 60 + this.level * 45; }
@@ -257,7 +271,10 @@ export class Player {
     if (!def || def.unlock > this.level || (this.skillCd[id] || 0) > 0 || this.novaT) return;
     this.attack = null; this.dashT = 0;
     this.skill = { def, t: 0, next: 0 };
-    this.skillCd[id] = def.cd;
+    this.skillCd[id] = this.skillCooldown(def);
+    const before = this.masteryRank(id);
+    this.mastery[id] = (this.mastery[id] || 0) + 1;
+    if (this.masteryRank(id) > before) game.banner(`${def.name} · Mastery ${this.masteryRank(id)}`, `+${this.masteryRank(id) * 8}% damage · −${this.masteryRank(id) * 6}% cooldown`, 2);
     const target = game.nearestEnemy(this.pos, 8);
     if (target) this.yaw = Math.atan2(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
     const f = this.forward();
@@ -281,12 +298,13 @@ export class Player {
         this.vel.x = damp(this.vel.x, 0, 10, dt); this.vel.z = damp(this.vel.z, 0, 10, dt);
       }
       while (sk.next < def.hits.length && sk.t >= def.hits[sk.next].t) {
-        game.playerStrike(this, { ...def.hits[sk.next], skill: def });
+        const h = def.hits[sk.next];
+        game.playerStrike(this, { ...h, dmg: h.dmg * (1 + this.masteryRank(def.id) * 0.08), skill: def });
         sk.next++;
       }
       if (sk.t >= def.dur) {
         this.skill = null; this.postDelay = def.delay;
-        this.bladeMat.emissive.setHex(0xff7a20); this.trailMat.uniforms.uColor.value.setHex(0xffa040);
+        this.bladeMat.emissive.setHex(this.weapon.color); this.trailMat.uniforms.uColor.value.setHex(this.weapon.color);
       }
     } else {
       this.vel.x = damp(this.vel.x, 0, 10, dt); this.vel.z = damp(this.vel.z, 0, 10, dt);

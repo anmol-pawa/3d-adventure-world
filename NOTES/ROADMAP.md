@@ -12,8 +12,8 @@
 - [x] Status menu (Status / Sword Skills / Settings, Save, Save & quit) — opens with two-finger swipe down
 
 ## Next (in priority order)
-- [ ] Skill mastery: each Sword Skill levels with use (more damage, shorter cooldown)
-- [ ] Loot + equipment: weapon drops with rarity (damage/crit/skill-cooldown rolls), equip in menu, saved per slot
+- [x] Skill mastery: skills rank up every 8 uses (max ★5): +8% dmg, −6% cooldown per rank
+- [x] Weapon loot (Common/Rare/Epic/Legendary; ATK, crit, skill-CD rolls), light-beam drops, Equipment tab with stat compare, 12-slot bag, saved per slot
 - [ ] Floor boss: stacked HP bars (×N) and a "floor gate" door at the altar after victory instead of a results screen
 - [ ] Companion NPC ally on later floors (AI partner who fights alongside, switch-attack mechanic)
 - [ ] Safe-zone town hub between floors (shop to spend score/col on potions, upgrades)

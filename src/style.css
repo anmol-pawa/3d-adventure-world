@@ -220,3 +220,23 @@ body.lefty #btn-nova svg { transform: scaleX(-1) rotate(-90deg); }
   .menu-head b { font-size: 18px; }
 }
 [hidden] { display: none !important; }
+
+/* ---- loot + equipment ---- */
+#loot-toast { position: absolute; left: calc(14px + var(--sal)); top: 42%; display: flex; flex-direction: column; gap: 1px; padding: 10px 14px; border-radius: 14px; background: var(--panel); border: 1px solid rgba(255,255,255,.15); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; transform: translateX(-20px); max-width: 260px; }
+#loot-toast.show { animation: lootIn 3.2s ease forwards; }
+@keyframes lootIn { 8% { opacity: 1; transform: none; } 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+#loot-toast small { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700; }
+#loot-toast b { font-size: 15px; } #loot-toast span { font-size: 12px; } #loot-toast em { font-size: 10px; opacity: .65; }
+#tab-gear { display: flex; flex-direction: column; gap: 8px; width: min(760px, 100%); }
+#tab-gear[hidden] { display: none; }
+.gear-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.gear { padding: 10px 12px; border-radius: 14px; background: var(--panel); border-left: 3px solid var(--rc); display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.gear.equipped { background: linear-gradient(90deg, rgba(255,255,255,.08), var(--panel)); border: 1px solid var(--rc); border-left-width: 3px; }
+.g-name { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.g-name b { color: var(--rc); font-size: 14px; } .g-name small { font-size: 10px; opacity: .7; white-space: nowrap; }
+.g-stats { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; }
+.g-stats i { font-style: normal; font-weight: 800; } .g-stats i.up { color: #70ff90; } .g-stats i.down { color: #ff7080; }
+.g-act { display: flex; gap: 6px; }
+.screen .g-act button { min-width: 0; padding: 5px 12px; font-size: 11px; }
+.empty-note { font-size: 12px; opacity: .7; margin: 0; }
+.sk-mastery { color: #ffd27a; font-size: 12px; letter-spacing: 1px; white-space: nowrap; }

@@ -11,6 +11,7 @@ import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
 import { SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo } from './save.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
+import { rollWeapon, dropChance, rarityOf, RARITIES, STARTER } from './loot.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { clamp, damp, angleDamp } from './noise.js';
@@ -49,7 +50,7 @@ class Game {
     this.input = new Input($('touch-layer'));
     this.audio.setMuted(store.get('muted', false));
 
-    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = []; this.waves = []; this.meteors = [];
+    this.enemies = []; this.projectiles = []; this.pickups = []; this.hazards = []; this.waves = []; this.meteors = []; this.loot = [];
     this.dprScale = 1; this.slowT = 0; this.fastT = 0;
     this.projGeo = new THREE.IcosahedronGeometry(0.32, 1);
     this.shardGeo = new THREE.OctahedronGeometry(0.16, 0);
@@ -184,11 +185,12 @@ class Game {
       const p = this.player;
       p.pos.set(0, 6, 7); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.hp = p.maxHp; p.dead = false; p.root.visible = true;
       p.attack = null; p.skill = null; p.postDelay = 0; p.invuln = 0; p.skillCd = {};
-    } else this.player.reset();
+    } else { this.player.reset(); this.player.equip({ ...STARTER }); }
     this.player.pos.y = this.world.height(this.player.pos.x, this.player.pos.z);
     for (const w of this.waves) this.scene.remove(w.mesh);
     for (const m of this.meteors) this.scene.remove(m.ring, m.rock);
-    this.waves = []; this.meteors = [];
+    for (const L of this.loot) this.scene.remove(L.g);
+    this.waves = []; this.meteors = []; this.loot = [];
     this.world.unlightAll();
     this.world.resetRelics(); this.relicsFound = 0;
     this.pendingBoonT = 0;
@@ -228,7 +230,7 @@ class Game {
     return {
       name: p.name, floor: this.floor, level: p.level, exp: p.exp, hp: Math.ceil(p.hp), maxHp: p.maxHp, ember: p.ember,
       stats: { damageMul: p.damageMul, speedMul: p.speedMul, dashCdMul: p.dashCdMul, emberMul: p.emberMul, lifesteal: p.lifesteal, revive: p.revive, flameWave: p.flameWave, armor: p.armor, ignite: p.ignite },
-      boons: p.boons, skillSlots: p.skillSlots,
+      boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
@@ -241,6 +243,7 @@ class Game {
     p.maxHp = d.maxHp || 100; p.hp = Math.max(1, Math.min(p.maxHp, d.hp || p.maxHp)); p.ember = d.ember || 0;
     Object.assign(p, d.stats || {});
     p.boons = d.boons || []; p.skillSlots = d.skillSlots || ['sweep', null];
+    p.mastery = d.mastery || {}; p.inventory = d.inventory || []; p.equip(d.weapon || { ...STARTER });
     (d.beacons || []).forEach((lit, i) => { if (lit && this.world.beacons[i]) this.world.lightBeacon(i); });
     this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
     (d.relics || []).forEach((t, i) => { const r = this.world.relics[i]; if (t && r) { r.taken = true; r.group.visible = false; } });
@@ -337,7 +340,9 @@ class Game {
     $('tab-status').innerHTML = `<div class="statgrid">
       <div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div>
       <div><span>EXP</span><b>${p.exp} / ${p.expToNext}</b></div>
-      <div><span>Attack</span><b>+${pct(p.damageMul)}%</b></div>
+      <div><span>Attack</span><b>+${pct(p.atkMul)}%</b></div>
+      <div><span>Crit chance</span><b>${Math.round(p.critChance * 100)}%</b></div>
+      <div><span>Weapon</span><b style="color:${rarityOf(p.weapon).css}">${esc(p.weapon.name)}</b></div>
       <div><span>Speed</span><b>+${pct(p.speedMul)}%</b></div>
       <div><span>Damage taken</span><b>−${Math.round(p.armor * 100)}%</b></div>
       <div><span>Beacons</span><b>${this.tier} / 3</b></div>
@@ -351,7 +356,8 @@ class Game {
       const row = document.createElement('div');
       row.className = 'skillrow' + (ok ? '' : ' locked');
       row.style.setProperty('--sc', '#' + d.color.toString(16).padStart(6, '0'));
-      row.innerHTML = `<div class="sk-info"><b>${d.name}</b><span>${ok ? d.desc : 'Unlocks at Lv ' + d.unlock}</span><small>Cooldown ${d.cd}s</small></div>
+      row.innerHTML = `<div class="sk-info"><b>${d.name}</b><span>${ok ? d.desc : 'Unlocks at Lv ' + d.unlock}</span><small>Cooldown ${p.skillCooldown(d).toFixed(1)}s · used ${p.mastery[id] || 0}×</small></div>
+        <div class="sk-mastery" title="Mastery">${'★'.repeat(p.masteryRank(id))}${'☆'.repeat(5 - p.masteryRank(id))}</div>
         <div class="sk-eq">${[0, 1].map((s) => `<button data-s="${s}" ${ok ? '' : 'disabled'} class="${p.skillSlots[s] === id ? 'on' : ''}">Slot ${s + 1}</button>`).join('')}</div>`;
       row.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
         const s = +b.dataset.s, other = 1 - s;
@@ -361,7 +367,27 @@ class Game {
       sk.appendChild(row);
     }
   }
+  renderEquipment() {
+    const p = this.player, el = $('tab-gear');
+    const card = (w, equipped) => {
+      const r = rarityOf(w);
+      const diff = (k) => { const v = (w[k] || 0) - (p.weapon[k] || 0); return equipped || !v ? '' : `<i class="${v > 0 ? 'up' : 'down'}">${v > 0 ? '+' : ''}${v}</i>`; };
+      return `<div class="gear ${equipped ? 'equipped' : ''}" style="--rc:${r.css}" data-uid="${w.uid}">
+        <div class="g-name"><b>${esc(w.name)}</b><small>${r.name}${equipped ? ' · Equipped' : ''}</small></div>
+        <div class="g-stats"><span>ATK +${w.atk}% ${diff('atk')}</span><span>Crit +${w.crit}% ${diff('crit')}</span><span>Skill CD −${w.cdr}% ${diff('cdr')}</span></div>
+        ${equipped ? '' : '<div class="g-act"><button data-a="eq">Equip</button><button data-a="drop">Discard</button></div>'}
+      </div>`;
+    };
+    el.innerHTML = card(p.weapon, true) + (p.inventory.length ? `<div class="gear-list">${p.inventory.map((w) => card(w, false)).join('')}</div>` : '<p class="empty-note">No spare weapons yet. Hollow sometimes drop blades, and floor bosses always do.</p>') + `<p class="empty-note">Bag ${p.inventory.length} / 12</p>`;
+    el.querySelectorAll('.gear[data-uid]').forEach((g) => {
+      const w = p.inventory.find((x) => x.uid === g.dataset.uid); if (!w) return;
+      g.querySelector('[data-a=eq]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); if (p.weapon.uid !== 'starter') p.inventory.push(p.weapon); p.equip(w); this.audio.play('ui'); this.renderEquipment(); };
+      g.querySelector('[data-a=drop]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); this.score += 100; this.audio.play('ui'); this.renderEquipment(); };
+    });
+  }
+
   menuTab(t) {
+    if (t === 'gear') this.renderEquipment();
     document.querySelectorAll('#pause .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll('#pause .tab').forEach((el) => { el.hidden = el.id !== 'tab-' + t; });
   }
@@ -430,8 +456,8 @@ class Game {
       if (d > s.range + e.radius) continue;
       const dot = (dx * f.x + dz * f.z) / (d || 1);
       if (d > e.radius + 0.6 && dot < Math.cos(s.arc / 2)) continue;
-      const isCrit = Math.random() < 0.15;
-      const dmg = Math.round(s.dmg * player.damageMul * (isCrit ? 1.8 : 1) * (0.9 + Math.random() * 0.2));
+      const isCrit = Math.random() < player.critChance;
+      const dmg = Math.round(s.dmg * player.atkMul * (isCrit ? 1.8 : 1) * (0.9 + Math.random() * 0.2));
       const dir = new THREE.Vector3(dx, 0, dz).normalize();
       const killed = e.takeHit(dmg, dir, s.kb);
       if (s.stun && !killed && !e.cfg.boss) { e.state = 'stagger'; e.t = 0; e.stagger = s.stun; e.hideTele(); }
@@ -479,7 +505,7 @@ class Game {
       if (e.dead || e.state === 'spawn') continue;
       const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz);
       if (d > 10 + e.radius) continue;
-      const dmg = Math.round((e.cfg.boss ? 160 : 95) * player.damageMul * (1 - d / 22));
+      const dmg = Math.round((e.cfg.boss ? 160 : 95) * player.atkMul * (1 - d / 22));
       const killed = e.takeHit(dmg, new THREE.Vector3(dx, 0, dz).normalize(), 20);
       this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 1.5 * e.cfg.scale, e.pos.z), String(dmg), 'crit');
       this.addCombo(dmg);
@@ -490,7 +516,7 @@ class Game {
   }
 
   burnTick(e) {
-    const dmg = Math.round(6 * this.player.damageMul);
+    const dmg = Math.round(6 * this.player.atkMul);
     e.hp -= dmg; e.flash = 0.05;
     this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 1.6 * e.cfg.scale, e.pos.z), String(dmg), 'burn');
     this.score += dmg;
@@ -505,7 +531,7 @@ class Game {
     wrap.position.set(player.pos.x + f.x * 1.5, player.pos.y + 0.9, player.pos.z + f.z * 1.5);
     wrap.rotation.y = player.yaw; mesh.rotation.set(Math.PI / 2, 0, 0);
     this.scene.add(wrap);
-    this.waves.push({ mesh: wrap, dir: f.clone(), t: 0, hit: new Set(), dmg: Math.round(28 * player.damageMul * player.flameWave) });
+    this.waves.push({ mesh: wrap, dir: f.clone(), t: 0, hit: new Set(), dmg: Math.round(28 * player.atkMul * player.flameWave) });
   }
 
   updateFlameWaves(dt) {
@@ -674,7 +700,48 @@ class Game {
     }
   }
 
+  dropWeapon(e) {
+    const w = rollWeapon(this.floor, { minRarity: e.cfg.boss ? 1 : 0, luck: e.cfg.boss ? 1 : 0 });
+    const r = rarityOf(w);
+    const g = new THREE.Group();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.2, 0.04), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: w.color, emissiveIntensity: 2.5 }));
+    blade.position.y = 0.8; g.add(blade);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.07, 0.1), new THREE.MeshStandardMaterial({ color: 0xe0b050, metalness: 0.8, roughness: 0.3 }));
+    guard.position.y = 0.2; g.add(guard);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 9, 10, 1, true), new THREE.MeshBasicMaterial({ color: r.color, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = 4.5; g.add(beam);
+    const y = this.world.height(e.pos.x, e.pos.z);
+    g.position.set(e.pos.x, y + 0.1, e.pos.z);
+    this.scene.add(g);
+    this.loot.push({ w, g, blade, t: 0 });
+  }
+
+  updateLoot(dt) {
+    const p = this.player;
+    for (let i = this.loot.length - 1; i >= 0; i--) {
+      const L = this.loot[i]; L.t += dt;
+      L.g.rotation.y += dt * 1.5; L.blade.position.y = 0.8 + Math.sin(L.t * 3) * 0.15;
+      if (L.t > 0.6 && Math.hypot(p.pos.x - L.g.position.x, p.pos.z - L.g.position.z) < 1.6 && !p.dead) {
+        const r = rarityOf(L.w);
+        if (p.inventory.length >= 12) { this.score += 200; this.banner('Bag full', `${L.w.name} broken down for 200 points`, 1.6); }
+        else { p.inventory.push(L.w); this.lootToast(L.w); }
+        this.audio.play(L.w.rarity === 'common' ? 'pickup' : 'heal');
+        this.fx.emit(L.g.position.x, L.g.position.y + 1, L.g.position.z, { count: 40, color: r.color, speed: 5, up: 3, size: 0.4, life: 0.6, gravity: 3 });
+        this.scene.remove(L.g); L.g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+        this.loot.splice(i, 1);
+        this.save('loot');
+      }
+    }
+  }
+
+  lootToast(w) {
+    const r = rarityOf(w), el = $('loot-toast');
+    el.innerHTML = `<small style="color:${r.css}">${r.name} weapon</small><b style="color:${r.css}">${esc(w.name)}</b><span>ATK +${w.atk}%${w.crit ? ` · Crit +${w.crit}%` : ''}${w.cdr ? ` · Skill CD −${w.cdr}%` : ''}</span><em>Equip it from the menu</em>`;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+
   dropLoot(e) {
+    if (Math.random() < dropChance(e.type)) this.dropWeapon(e);
     const n = Math.ceil(e.cfg.ember / 2);
     for (let i = 0; i < n; i++) this.spawnPickup('shard', e.pos);
     if (!e.cfg.boss && Math.random() < (this.player.hp < 50 ? 0.35 : 0.15)) this.spawnPickup('heal', e.pos);
@@ -1059,6 +1126,7 @@ class Game {
       this.updatePickups(sdt);
       this.updateFlameWaves(sdt);
       this.updateMeteors(sdt);
+      this.updateLoot(sdt);
       this.updateTutorial(dt);
       this.updateProgression(sdt);
       this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;

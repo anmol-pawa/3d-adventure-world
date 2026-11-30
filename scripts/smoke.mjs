@@ -48,14 +48,24 @@ await page.waitForTimeout(300);
 await click('#boon-cards .boon');
 await G(() => { const g = window.__game, r = g.world.relics[0]; g.player.pos.set(r.x, g.world.height(r.x, r.z), r.z); });
 await page.waitForTimeout(800);
-const before = await G(() => { const g = window.__game; g.save('manual'); return { lv: g.player.level, boons: g.player.boons.length, relics: g.relicsFound, beacons: g.tier, x: g.player.pos.x.toFixed(1) }; });
+// weapon drop -> pickup -> equip via menu
+await G(() => { const g = window.__game, p = g.player.pos; g.dropWeapon({ pos: p.clone().add({ x: 0.5, y: 0, z: 0 }), cfg: { boss: true }, type: 'warden' }); });
+await page.waitForFunction(() => window.__game.player.inventory.length > 0, null, { timeout: 30000 });
+await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+await G(() => window.__game.menuTab('gear')); await page.waitForTimeout(150); await shot('05b-equipment');
+await click('#tab-gear .gear [data-a=eq]');
+results.loot = await G(() => ({ weapon: window.__game.player.weapon.name, rarity: window.__game.player.weapon.rarity, atkMul: window.__game.player.atkMul.toFixed(2) }));
+await click('#btn-resume');
+for (let i = 0; i < 9; i++) { await G(() => { window.__game.player.skillCd = {}; window.__game.player.skill = null; window.__game.player.postDelay = 0; }); await page.keyboard.press('KeyU'); await page.waitForTimeout(120); }
+results.mastery = await G(() => ({ uses: window.__game.player.mastery.sweep, rank: window.__game.player.masteryRank('sweep') }));
+const before = await G(() => { const g = window.__game; g.save('manual'); return { lv: g.player.level, boons: g.player.boons.length, relics: g.relicsFound, beacons: g.tier, x: g.player.pos.x.toFixed(1), weapon: g.player.weapon.name, mastery: g.player.mastery.sweep }; });
 
 // reload -> continue
 await page.reload(); await ready(); await page.waitForTimeout(400);
 results.continueVisible = await G(() => !document.getElementById('btn-continue').hidden);
 await click('#btn-continue'); await page.waitForTimeout(600);
-const after = await G(() => { const g = window.__game; return { lv: g.player.level, boons: g.player.boons.length, relics: g.relicsFound, beacons: g.tier, x: g.player.pos.x.toFixed(1), name: g.player.name, state: g.state }; });
-results.saveLoad = { before, after, match: before.lv === after.lv && before.boons === after.boons && before.relics === after.relics && before.beacons === after.beacons };
+const after = await G(() => { const g = window.__game; return { lv: g.player.level, boons: g.player.boons.length, relics: g.relicsFound, beacons: g.tier, x: g.player.pos.x.toFixed(1), weapon: g.player.weapon.name, mastery: g.player.mastery.sweep, name: g.player.name, state: g.state }; });
+results.saveLoad = { before, after, match: before.lv === after.lv && before.boons === after.boons && before.relics === after.relics && before.beacons === after.beacons && before.weapon === after.weapon && before.mastery === after.mastery };
 
 // boss -> victory -> ascend
 await G(() => { const g = window.__game; g.world.beacons.forEach((b, i) => g.world.lightBeacon(i)); g.player.pos.set(0, 5, 14); g.player.hp = 9999; g.player.maxHp = 9999; });
