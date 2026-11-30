@@ -26,6 +26,8 @@ await G(() => { document.querySelector('#slot-name-1').value = 'Kirin'; });
 await click('#slot-list .slot:nth-child(2) [data-a=new]');
 await page.waitForTimeout(600);
 results.newGame = await G(() => ({ slot: window.__game.slot, name: window.__game.player.name, state: window.__game.state }));
+await page.waitForTimeout(600); await shot('02b-briefing');
+results.evade = await G(() => { const g = window.__game, p = g.player; p.dashT = 0.1; p.invuln = 0.3; const hp = p.hp; g.hurtPlayer(20, p.pos.clone().add({ x: 1, y: 0, z: 0 })); const r = { slowmo: g.slowmo > 0, hpKept: p.hp === hp, ember: p.ember }; p.dashT = 0; return r; });
 
 // combat + exp
 await G(() => { const g = window.__game, p = g.player.pos; g.spawnEnemy('husk', p.x + 3, p.z - 3); g.spawnEnemy('brute', p.x - 4, p.z - 4); g.spawnEnemy('wisp', p.x, p.z - 8); });

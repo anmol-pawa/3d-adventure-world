@@ -26,5 +26,5 @@
 - [x] Save codes: export a slot as EMBER1: code (copy), import into any slot on another device
 - [ ] Floor-specific enemies: Rime Stalker (Frostveil, slows), Thornling (Verdant, roots), Cinder Imp (Ashen, fire trail), Star Wisp (Starfall, teleports)
 - [ ] Unique signature attack per floor boss
-- [ ] Floor briefing: short lore card + NPC line when arriving on a floor
-- [ ] Dodge-roll perfect-timing bonus ("Perfect Evade" slow-mo)
+- [x] Floor briefing lore card on arrival (+ Seren intro on Floor 2)
+- [x] Perfect Evade: dash through an attack → 1.4 s world slow-mo, +20 ember, achievement

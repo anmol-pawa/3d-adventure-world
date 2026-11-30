@@ -303,3 +303,16 @@ body.lefty #btn-nova svg { transform: scaleX(-1) rotate(-90deg); }
 
 /* hide touch buttons while a controller is in use */
 body.pad #buttons { opacity: 0 !important; pointer-events: none !important; }
+
+canvas#game { transition: filter .25s; }
+canvas#game.slowmo { filter: saturate(.35) contrast(1.15) brightness(1.05) hue-rotate(-12deg); }
+#briefing { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); width: min(460px, 86vw); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 18px 22px; border-radius: 18px; background: rgba(16,10,32,.82); border: 1px solid rgba(255,210,150,.35); box-shadow: 0 12px 40px rgba(0,0,0,.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; pointer-events: none; }
+#briefing.show { animation: brief 6.5s ease forwards; }
+@keyframes brief { 6% { opacity: 1; transform: translate(-50%, -50%); } 88% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -54%); } }
+#briefing small { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; color: var(--ember); }
+#briefing b { font-size: clamp(22px, 4vw, 30px); letter-spacing: 2px; color: #fff1d0; text-shadow: 0 0 18px var(--ember); }
+#briefing p { margin: 0; font-size: 13px; line-height: 1.5; opacity: .9; }
+#briefing .ally-line { color: #8ff0e0; font-style: italic; }
+#briefing .ally-line b { font-size: 13px; letter-spacing: 0; text-shadow: none; color: #8ff0e0; }
+#briefing em { font-size: 11px; color: #ffb0a0; } #briefing span { font-size: 11px; opacity: .7; }
+@media (orientation: landscape) { #briefing { left: 44%; width: min(440px, 62vw); } }

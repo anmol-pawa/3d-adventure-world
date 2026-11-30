@@ -206,7 +206,8 @@ class Game {
     this.pendingBoonT = 0;
     this.tut = { step: store.get('tutorialDone', false) ? 99 : 0, t: 0 };
     this.world.altarCrystal.material.emissiveIntensity = 0.4;
-    this.trial = null; this.boss = null; this.bossTriggered = false; this.lockTarget = null;
+    this.trial = null; this.boss = null; this.bossTriggered = false; this.lockTarget = null; this.slowmo = 0;
+    this.canvas.classList.remove('slowmo');
     this.spawnTimer = 6;
     if (!keepHero) { this.runTime = 0; this.score = 0; this.kills = 0; this.maxCombo = 0; this.ach = { got: {}, parries: 0, switches: 0 }; }
     this.combo = 0; this.comboT = 0; this.floorTime = 0;
@@ -226,9 +227,17 @@ class Game {
     this.input.reset();
     this.clock.getDelta();
     this.syncSkillButtons();
-    if (this.floorTime === 0 && this.tier === 0) this.banner(`Floor ${this.floor}`, `${this.world.theme.name} · Relight the three beacons${this.floor === 2 ? ` · ${ALLY_NAME} joins your party!` : ''}`, 3.4);
+    if (this.floorTime === 0 && this.tier === 0) this.briefing();
     else this.banner(`Floor ${this.floor}`, this.world.theme.name, 2);
   }
+  briefing() {
+    const t = this.world.theme, el = $('briefing');
+    const ally = this.floor === 2 ? `<p class="ally-line"><b>${ALLY_NAME}:</b> "You looked lonely up there. I'll watch your back. Call it a switch when you need me."</p>` : '';
+    const cycle = this.floor > 5 ? `<em>Cycle ${Math.ceil(this.floor / 5)}: the Hollow grow stronger with every climb.</em>` : '';
+    el.innerHTML = `<small>Floor ${this.floor}</small><b>${t.name}</b><p>${t.lore}</p>${ally}${cycle}<span>Relight the three beacons, then face the floor boss.</span>`;
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+
   pause() { if (this.state !== 'playing') return; this.state = 'paused'; this.show('pause'); this.renderMenu(); }
 
   // ---------- floors, save slots, title flow
@@ -710,7 +719,12 @@ class Game {
 
   hurtPlayer(dmg, from, kb = 8) {
     const p = this.player;
-    if (p.invuln > 0 || p.dead || this.state !== 'playing') return;
+    if (p.dead || this.state !== 'playing') return;
+    if (p.invuln > 0) {
+      // dashing through an attack at the last moment = Perfect Evade
+      if (p.dashT > 0 && this.slowmo <= 0 && this.world.time - (this.lastEvade || -9) > 2) this.perfectEvade();
+      return;
+    }
     dmg = Math.max(1, Math.round(dmg * (1 - p.armor)));
     p.hp -= dmg; p.invuln = 0.8; p.hurtT = 0.8; p.lastHurt = 0;
     const dir = new THREE.Vector3(p.pos.x - from.x, 0, p.pos.z - from.z).normalize();
@@ -732,6 +746,17 @@ class Game {
       this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 120, color: 0xffa040, speed: 9, up: 4, size: 0.6, life: 1.5, gravity: 5 });
       this.gameOverT = 2.0;
     }
+  }
+
+  perfectEvade() {
+    const p = this.player;
+    this.lastEvade = this.world.time; this.slowmo = 1.4;
+    p.ember = Math.min(p.maxEmber, p.ember + 20); p.invuln = Math.max(p.invuln, 0.5);
+    this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2.2, p.pos.z), 'PERFECT EVADE', 'switch');
+    this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 50, color: 0x80e0ff, speed: 6, up: 2, size: 0.5, life: 0.6, gravity: 0 });
+    this.audio.play('crit'); this.vibrate(25);
+    this.canvas.classList.add('slowmo');
+    this.ach.evades = (this.ach.evades || 0) + 1;
   }
 
   vibrate(ms) {
@@ -944,6 +969,7 @@ class Game {
     if (p.weapon.rarity === 'legendary' || p.inventory.some((w) => w.rarity === 'legendary')) this.unlock('legend');
     if (this.ach.parries >= 10) this.unlock('parry10');
     if (this.ach.switches >= 10) this.unlock('switch10');
+    if ((this.ach.evades || 0) >= 10) this.unlock('evade10');
   }
   renderRecords() {
     const got = this.ach.got;
@@ -1165,8 +1191,9 @@ class Game {
       if (this.frame % 2 === 0) this.fx.emit(pr.pos.x, pr.pos.y, pr.pos.z, { count: 1, color: pr.color, speed: 0.5, up: 0, size: 0.5, life: 0.35, gravity: 0 });
       const d = Math.hypot(pr.pos.x - p.pos.x, pr.pos.y - (p.pos.y + 1), pr.pos.z - p.pos.z);
       if (d < 0.9 && !p.dead) {
-        if (p.invuln <= 0) this.hurtPlayer(pr.dmg, pr.pos, 5);
-        pr.life = 0;
+        const evaded = p.invuln > 0 && p.dashT > 0;
+        this.hurtPlayer(pr.dmg, pr.pos, 5);
+        if (!evaded) pr.life = 0;
       }
       if (this.ally.alive && pr.life > 0) {
         const a = this.ally.body;
@@ -1370,6 +1397,9 @@ class Game {
     if (this.state === 'playing') {
       let sdt = dt;
       if (this.hitstop > 0) { this.hitstop -= dt; sdt = dt * 0.06; }
+      // Perfect Evade slow motion: the world crawls, the hero doesn't
+      let wdt = sdt;
+      if (this.slowmo > 0) { this.slowmo -= dt; wdt = sdt * 0.3; if (this.slowmo <= 0) this.canvas.classList.remove('slowmo'); }
       this.runTime += dt; this.floorTime += dt;
       // periodic autosave when it's calm (no trial, no boss, nothing close)
       this.saveTimer -= dt;
@@ -1380,7 +1410,7 @@ class Game {
       }
       this.player.update(sdt, this.input, this.camYaw, this);
       for (let i = this.enemies.length - 1; i >= 0; i--) {
-        if (this.enemies[i].update(sdt)) { this.enemies[i].dispose(); this.enemies.splice(i, 1); }
+        if (this.enemies[i].update(wdt)) { this.enemies[i].dispose(); this.enemies.splice(i, 1); }
       }
       this.ally.update(sdt);
       if (this.input.consume('potion')) this.drinkPotion();
@@ -1389,10 +1419,10 @@ class Game {
       $('btn-trade').hidden = !nearM;
       if (nearM && this.input.consume('trade')) this.openShop();
       this.separateEnemies();
-      this.updateProjectiles(sdt);
+      this.updateProjectiles(wdt);
       this.updatePickups(sdt);
       this.updateFlameWaves(sdt);
-      this.updateMeteors(sdt);
+      this.updateMeteors(wdt);
       this.updateLoot(sdt);
       this.updateTutorial(dt);
       this.updateProgression(sdt);

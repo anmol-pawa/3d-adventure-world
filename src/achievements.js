@@ -13,5 +13,6 @@ export const ACHIEVEMENTS = [
   { id: 'mastery', name: 'Blade Master', desc: 'Master a Sword Skill (★5).' },
   { id: 'legend', name: 'Legend in Hand', desc: 'Obtain a Legendary blade.' },
   { id: 'rich', name: 'Merchant Prince', desc: 'Hold 5,000 gold.' },
+  { id: 'evade10', name: 'Untouchable', desc: 'Pull off 10 Perfect Evades.' },
   { id: 'lv20', name: 'Veteran', desc: 'Reach Lv 20.' },
 ];
