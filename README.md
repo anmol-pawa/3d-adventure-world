@@ -5,18 +5,37 @@ A 3D action-adventure game built for iPhone (tuned for the iPhone 17 Pro; it als
 The Hollow, creatures of living obsidian, have smothered the island's flames. You play a hooded wanderer with an ember blade. Relight the three beacons, survive the trials at each one, then return to the central altar to face **the Warden**.
 
 ## Features
-- **3D world.** A procedurally generated, flat-shaded low-poly island with mountains, a forest, shoreline water with animated waves and foam, a dusk sky with a sun glow and stars, and drifting embers.
-- **Rendering.** Three.js (WebGL2) with dynamic soft shadows, ACES tone mapping, HDR bloom and 4× MSAA. Trees and pillars between the camera and the hero fade out with a dither.
+- **3D world.** Procedurally generated low-poly floating islands across 5 themed floors (Emberfall Isle, Frostveil Reach, Verdant Hollow, Ashen Caldera, Starfall Steppe), cycling with rising difficulty.
+- **Rendering.** Dynamic soft shadows, HDR bloom, ACES tone mapping, MSAA, a sun lens flare, wind-swayed grass and trees, animated water, and a sky that brightens as you relight the beacons. Trees and pillars between the camera and the hero fade out with a dither.
 - **Combat.**
-  - A 3-hit sword combo with a lunge and aim assist, and a glowing sword trail.
-  - Hit-stop, screen shake, crits, and parrying projectiles by swinging at them.
-  - A dash with invulnerability frames, a jump, and **Ember Nova**, an area attack charged by hits and ember shards.
-- **Enemies.** Husks (melee), Brutes (heavy ground slams), Wisps (ranged orbs), and the **Warden** boss. The Warden has 2 phases with slams, sweeps, orb barrages, charges, add summons and expanding shockwave rings you have to jump over.
-- **Progression.** Each beacon is a 3-wave trial. Every beacon you light grants +15% damage and +15 max HP, and the world gets more dangerous. Roaming Hollow patrol the island between trials.
-- **HUD.** HP and ember bars, beacon pips, an objective line, a waypoint marker, a minimap that rotates with the camera, a combo counter, a boss bar and floating damage numbers.
-- **Audio.** Fully synthesized with WebAudio, so there are no asset files: sound effects plus a generative score whose combat pulse rises with the number of nearby threats.
-- **Touch-first controls.** A floating left joystick, right-side drag to orbit the camera, tap to strike, and dedicated buttons. Keyboard and mouse also work.
-- **iPhone details.** Safe-area insets for the Dynamic Island and home indicator, `viewport-fit=cover`, Add to Home Screen full-screen support, and a Graphics option (High / Battery).
+  - A 3-hit combo with aim assist and lock-on, plus dash, jump and Ember Nova.
+  - Perfect Evade: dashing through an attack slows the world for a moment.
+  - Swinging at projectiles parries them, and hits feel heavy (hit-stop, screen shake).
+- **Sword Skills.** Inspired by SAO, with original names: Horizon Sweep, Rising Arc, Lancer's Rush and Ember Cascade.
+  - Each has a glowing blade, a cooldown and a short recovery pause afterwards.
+  - Skills unlock by level, and you equip two at a time.
+  - Mastery stars rise with use (up to 5), adding damage and cutting the cooldown.
+- **Progression.**
+  - Character levels and EXP. Enemies show name, level and HP plates.
+  - 9 Ember Boons to choose from, plus 6 hidden relics per floor.
+  - Weapon loot in 4 rarities (attack, crit and skill-cooldown rolls), equipped from the menu.
+  - Gold, and a merchant in each floor's safe zone selling potions and upgrades.
+- **Floors.** Each floor has 3 beacon trials, then a named floor boss with 3 stacked HP bars and a signature attack. Beating it opens a gate to the next floor.
+- **Enemies.** Husks, Brutes, Wisps and Shardlings everywhere, plus one special per floor:
+  - Rime Stalker (slows you)
+  - Thornling (root spikes)
+  - Cinder Imp (fire trail)
+  - Star Wisp (blinks away)
+- **Companion.** From Floor 2, the AI ally Seren fights beside you. Hitting an enemy your partner just struck is a SWITCH for +50% damage.
+- **Saves.**
+  - 3 named save slots with autosave at checkpoints, when the app goes to the background, and periodically when it's calm.
+  - Continue from the title screen, or from your last save after dying.
+  - Portable `EMBER1:` save codes for moving a save to another device.
+  - Optional **Iron Oath** one-life slots, with a Hall of the Fallen on the title screen.
+- **Extras.** 15 achievements, a status menu (Status / Sword Skills / Equipment / Records / Settings) and a **Daily Trial** with a date-seeded island and a daily modifier.
+- **Audio.** Fully synthesized with WebAudio: sound effects plus a generative score that builds with combat.
+- **Input.** Touch (floating joystick, camera drag, two-finger swipe down for the menu), keyboard and mouse, and **game controllers** (Xbox, PlayStation, MFi).
+- **iPhone.** Safe-area insets, 120 Hz ProMotion in the native app, Taptic haptics, adaptive resolution, and accessibility options (reduce motion, large text, high-contrast warnings).
 
 ## Controls
 | Touch | Keyboard | Action |
@@ -27,7 +46,11 @@ The Hollow, creatures of living obsidian, have smothered the island's flames. Yo
 | » | K / Shift | Dash (invulnerable) |
 | ⤒ | Space | Jump |
 | ✹ (when glowing) | E / L | Ember Nova |
-| ❚❚ | Esc / P | Pause |
+| Sword Skill 1 / 2 | U / I | Sword Skills |
+| ⌖ | T | Lock on |
+| ✚ | H | Drink a healing draught |
+| Trade button | F | Talk to the merchant |
+| Two-finger swipe down / ❚❚ | Esc / P / Tab | Menu |
 
 ## Run it
 ```bash

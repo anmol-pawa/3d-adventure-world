@@ -33,3 +33,8 @@
 - [x] Accessibility: reduce motion (defaults to iOS setting), large text, high-contrast striped telegraphs
 - [x] Iron Oath one-life slots: +50% gold/drops, save deleted on death, Hall of the Fallen on title
 - [x] Daily Trial: date-seeded island + floor theme + modifier (Glass Cannon / Swarm / Kindled / Ironhide), preset Lv10 hero, per-day best score
+- [ ] Weapon classes: rapier (fast thrusts), greatsword (slow, wide), dual blades (unlocked late) with their own combos + skills
+- [ ] Per-floor music motifs in the generative score
+- [ ] Side quests from NPCs in each safe zone (hunt X, find lost item) with rewards
+- [ ] Photo mode (hide HUD, free camera, depth-of-field)
+- [ ] Native iCloud-friendly save storage via @capacitor/preferences in the iOS app
