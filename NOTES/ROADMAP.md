@@ -57,5 +57,7 @@
 - [x] New Game+ covered by endless ascent: Floor 6+ cycles themes with stronger Hollow, more elites, better drops, keeping level/gear
 - [x] Seren gear: "Give to Seren" hands her a blade (stats + class + color), her old blade returns to your bag, saved per slot
 - [x] Skill Chain: a different Sword Skill during post-motion delay cancels it for +30% damage, CHAIN callout, achievement
-- [ ] Mount/glider traversal on large floors (ember glider from cliffs)
-- [ ] In-game help page (controls, systems glossary) reachable from the menu
+- [x] Ember glider: jump again in the air to glide (slow fall, 13 u/s forward, cape spreads)
+- [x] Help tab: controls (touch or keyboard) + how-it-works glossary
+- [ ] Glide updrafts: warm columns near beacons that lift a gliding hero
+- [ ] Hidden sky relic on a high peak, reachable only by gliding

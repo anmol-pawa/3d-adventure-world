@@ -190,7 +190,7 @@ export class Player {
     this.pos.set(0, 6, 7); this.vel.set(0, 0, 0); this.yaw = Math.PI;
     this.hp = this.maxHp; this.ember = 0; this.attack = null; this.dashT = 0; this.dashCd = 0;
     this.invuln = 0; this.dead = false; this.novaT = 0; this.comboIdx = 0;
-    this.skill = null; this.postDelay = 0; this.slowT = 0; this.rootT = 0;
+    this.skill = null; this.postDelay = 0; this.slowT = 0; this.rootT = 0; this.gliding = false;
     this.root.visible = true;
   }
 
@@ -237,9 +237,15 @@ export class Player {
       this.attack = null;
       game.audio.play('dash');
     }
-    if (input.consume('jump') && this.onGround && !this.attack) {
-      this.vel.y = 9.5; this.onGround = false; game.audio.play('jump');
-      game.fx.emit(this.pos.x, this.pos.y + 0.1, this.pos.z, { count: 8, color: 0xd8c0a0, speed: 3, up: 0.5, size: 0.35, life: 0.4, gravity: 2 });
+    if (input.consume('jump')) {
+      if (this.onGround && !this.attack) {
+        this.vel.y = 9.5; this.onGround = false; game.audio.play('jump');
+        game.fx.emit(this.pos.x, this.pos.y + 0.1, this.pos.z, { count: 8, color: 0xd8c0a0, speed: 3, up: 0.5, size: 0.35, life: 0.4, gravity: 2 });
+      } else if (!this.onGround && !this.isAlly) {
+        // Ember glider: press jump again in the air to toggle a slow, fast-forward glide
+        this.gliding = !this.gliding;
+        if (this.gliding) { game.audio.play('dash'); this.vel.y = Math.max(this.vel.y, -1); }
+      }
     }
     if (input.consume('nova') && this.ember >= this.maxEmber && !this.novaT) {
       this.ember = 0; this.novaT = 0.6; this.attack = null; this.invuln = 0.8;
@@ -271,8 +277,10 @@ export class Player {
     } else {
       const tx = wish.x * speed * mag, tz = wish.z * speed * mag;
       const accel = this.onGround ? 14 : 5;
-      this.vel.x = damp(this.vel.x, tx, accel, dt);
-      this.vel.z = damp(this.vel.z, tz, accel, dt);
+      if (!this.gliding) {
+        this.vel.x = damp(this.vel.x, tx, accel, dt);
+        this.vel.z = damp(this.vel.z, tz, accel, dt);
+      }
       if (mag > 0.1 && !this.attack) this.yaw = angleDamp(this.yaw, Math.atan2(wish.x, wish.z), 14, dt);
     }
 
@@ -291,12 +299,19 @@ export class Player {
     world.collide(this.pos, this.radius);
 
     // vertical
-    this.vel.y -= 26 * dt;
+    if (this.gliding) {
+      const f = this.forward();
+      const want = mag > 0.1 ? wish : f;
+      this.vel.x = damp(this.vel.x, want.x * 13, 3, dt); this.vel.z = damp(this.vel.z, want.z * 13, 3, dt);
+      this.vel.y = Math.max(this.vel.y - 26 * dt, -2.2);
+      if (mag > 0.1) this.yaw = angleDamp(this.yaw, Math.atan2(wish.x, wish.z), 4, dt);
+      if (Math.random() < dt * 30) game.fx.emit(this.pos.x, this.pos.y + 1.4, this.pos.z, { count: 1, color: 0xffa040, speed: 0.5, up: 0, size: 0.5, life: 0.5, gravity: 0 });
+    } else this.vel.y -= 26 * dt;
     this.pos.y += this.vel.y * dt;
     const g2 = Math.max(world.height(this.pos.x, this.pos.z), -0.6);
     if (this.pos.y <= g2) {
       if (!this.onGround && this.vel.y < -8) { game.audio.play('land'); game.fx.emit(this.pos.x, g2 + 0.1, this.pos.z, { count: 10, color: 0xd8c0a0, speed: 4, up: 0.5, size: 0.35, life: 0.4, gravity: 2 }); }
-      this.pos.y = g2; this.vel.y = 0; this.onGround = true;
+      this.pos.y = g2; this.vel.y = 0; this.onGround = true; this.gliding = false;
     } else if (this.pos.y > g2 + 0.15) this.onGround = false;
 
     // regen out of combat
@@ -446,6 +461,8 @@ export class Player {
       const l = this.armL.pivot.rotation, lag = Math.sin(performance.now() * 0.03) * 0.2;
       l.set(r.x + lag, -r.y, -r.z);
     }
+    this.cape.scale.set(this.gliding ? 3.2 : 1, this.gliding ? 0.7 : 1, 1);
+    this.cape.rotation.x = this.gliding ? -1.25 : 0;
     // cape physics-ish wave
     const cp = this.cape.geometry.attributes.position, base = this.capeBase;
     const tt = performance.now() * 0.006;

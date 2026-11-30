@@ -601,6 +601,27 @@ class Game {
       sk.appendChild(row);
     }
   }
+  renderHelp() {
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const rows = [
+      ['Move', touch ? 'Drag on the left side' : 'WASD / arrows'], ['Camera', touch ? 'Drag on the right side' : 'Mouse drag, Q / R'],
+      ['Attack', touch ? '⚔ or tap the right side' : 'J / click'], ['Dash', touch ? '»' : 'K / Shift'],
+      ['Jump · Glide', touch ? '⤒, then ⤒ again in the air' : 'Space, then Space in the air'], ['Ember Nova', touch ? '✹ when glowing' : 'E / L'],
+      ['Sword Skills', touch ? 'Skill buttons' : 'U / I'], ['Lock on', touch ? '⌖' : 'T'], ['Potion', touch ? '✚' : 'H'], ['Menu', touch ? 'Two-finger swipe down or ❚❚' : 'Esc / Tab'],
+    ];
+    const tips = [
+      ['Beacons', 'Step onto a beacon platform to start its trial. Survive 3 waves to light it, then choose an Ember Boon.'],
+      ['Floor boss', 'Light all 3 beacons and return to the altar. Jump over the shockwave rings. Its gate leads to the next floor.'],
+      ['Perfect Evade', 'Dash through an attack at the last moment to slow time and gain ember.'],
+      ['Skill Chain', 'Use a different Sword Skill during the pause after one for +30% damage.'],
+      ['SWITCH', 'From Floor 2, hit a foe Seren just struck (or the reverse) for +50% damage.'],
+      ['Safe zone', 'The altar plaza keeps the Hollow out. The merchant there sells, forges and gives requests.'],
+      ['Saving', 'The game autosaves at checkpoints and when you leave the app. Save codes move a slot to another device.'],
+    ];
+    $('tab-help').innerHTML = `<div class="help-grid"><div class="board"><h3>Controls</h3><ol class="plain">${rows.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('')}</ol></div>
+      <div class="board"><h3>How it works</h3>${tips.map(([a, b]) => `<p class="tip"><b>${a}.</b> ${b}</p>`).join('')}</div></div>`;
+  }
+
   renderEquipment() {
     const p = this.player, el = $('tab-gear');
     const card = (w, equipped) => {
@@ -634,6 +655,7 @@ class Game {
   menuTab(t) {
     if (t === 'skills' || t === 'status') this.renderMenu();
     if (t === 'gear') this.renderEquipment();
+    if (t === 'help') this.renderHelp();
     if (t === 'records') this.renderRecords();
     document.querySelectorAll('#pause .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll('#pause .tab').forEach((el) => { el.hidden = el.id !== 'tab-' + t; });
