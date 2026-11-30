@@ -36,6 +36,6 @@
 - [x] Weapon classes: Sword (balanced), Rapier (fast thrusts, +10% crit), Greatsword (slow, wide, heavy) — blade shape + combo poses per class
 - [ ] Dual blades class (late unlock) with its own skill
 - [x] Per-floor music moods (chord progression, pad brightness, sparkle octave)
-- [ ] Side quests from NPCs in each safe zone (hunt X, find lost item) with rewards
+- [x] Merchant side quests (3 per floor): hunting contracts + lost satchel fetch, gold + EXP rewards, saved per slot
 - [x] Photo mode: frozen world, hidden HUD, orbit + zoom camera
 - [x] Native app mirrors saves to Capacitor Preferences (UserDefaults, never evicted) and restores at launch — needs on-device verification

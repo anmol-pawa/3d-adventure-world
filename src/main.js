@@ -14,6 +14,7 @@ import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
 import { Companion, ALLY_NAME } from './companion.js';
 import { SHOP } from './shop.js';
+import { makeQuest, questLine } from './quests.js';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { rollWeapon, dropChance, rarityOf, RARITIES, STARTER, CLASS_NAMES } from './loot.js';
 import { Input } from './input.js';
@@ -235,6 +236,8 @@ class Game {
     this.camYaw = this.player.yaw + Math.PI; this.camPitch = 0.38;
     this.camTarget.copy(this.player.pos);
     this.gameOverT = 0; this.gateT = 0; this.cleared = false;
+    this.quest = null; this.questsDone = 0;
+    if (this.satchel) { this.scene.remove(this.satchel); this.satchel = null; }
     if (this.gate) { this.scene.remove(this.gate.g); this.gate.g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); this.gate = null; }
     this.world.altarCrystal.visible = true;
     this.ally.setActive(this.floor >= 2);
@@ -293,7 +296,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared, ach: this.ach, iron: !!this.iron,
+      cleared: !!this.cleared, ach: this.ach, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -319,6 +322,8 @@ class Game {
     p.yaw = d.yaw ?? Math.PI;
     this.ach = d.ach || { got: {}, parries: 0, switches: 0 };
     this.iron = !!d.iron;
+    this.quest = d.quest || null; this.questsDone = d.questsDone || 0;
+    if (this.quest) this.placeSatchel();
     if (d.cleared) this.openGate(false);
     this.score = d.score || 0; this.kills = d.kills || 0; this.maxCombo = d.maxCombo || 0; this.runTime = d.runTime || 0; this.floorTime = d.floorTime || 1;
     this.camYaw = p.yaw + Math.PI; this.camTarget.copy(p.pos);
@@ -1003,7 +1008,51 @@ class Game {
   openShop() {
     this.state = 'shop'; this.show('shop'); this.renderShop();
   }
+  renderQuest() {
+    const q = this.quest, el = $('quest-panel');
+    if (!q && this.questsDone >= 3) { el.innerHTML = '<p class="empty-note">"That\u2019s all the work I have on this floor. Safe travels."</p>'; return; }
+    const offer = q || makeQuest(this, this.questsDone);
+    const done = q && q.have >= q.need;
+    el.innerHTML = `<div class="quest"><div><small>${q ? (done ? 'Complete' : 'Active request') : 'Request'} · ${this.questsDone + 1}/3</small><b>${offer.title}</b><span>${offer.desc}</span>
+      <em>Reward: ${offer.reward.gold} gold · ${offer.reward.exp} EXP</em></div>
+      ${!q ? '<button id="q-accept">Accept</button>' : done ? '<button id="q-claim" class="primary">Claim reward</button>' : `<span class="q-prog">${q.have}/${q.need}</span>`}</div>`;
+    $('q-accept')?.addEventListener('click', () => { this.quest = offer; if (offer.kind === 'fetch') this.placeSatchel(); this.audio.play('ui'); this.renderQuest(); this.save('quest'); });
+    $('q-claim')?.addEventListener('click', () => {
+      const r = this.quest.reward; this.player.gold += r.gold; this.quest = null; this.questsDone++;
+      this.audio.play('victory'); this.renderShop(); this.gainExp(r.exp); this.save('quest');
+    });
+  }
+
+  placeSatchel() {
+    const q = this.quest; if (!q || q.kind !== 'fetch' || q.have) return;
+    const g = new THREE.Group();
+    const bag = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), new THREE.MeshStandardMaterial({ color: 0x8a5a2a, flatShading: true }));
+    bag.scale.set(1, 0.8, 0.7); g.add(bag);
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 7, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x60ff9a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    glow.position.y = 3.5; g.add(glow);
+    g.position.set(q.x, this.world.height(q.x, q.z) + 0.4, q.z);
+    this.scene.add(g); this.satchel = g;
+  }
+
+  questKill(e) {
+    const q = this.quest;
+    if (q && q.kind === 'hunt' && q.have < q.need && e.type === q.type) { q.have++; if (q.have >= q.need) this.banner('Request complete', 'Return to the merchant for your reward', 2); }
+  }
+
+  updateQuest() {
+    const q = this.quest, p = this.player.pos;
+    if (q && q.kind === 'fetch' && !q.have && this.satchel) {
+      this.satchel.rotation.y += 0.02;
+      if (Math.hypot(p.x - q.x, p.z - q.z) < 1.8) {
+        q.have = 1; this.scene.remove(this.satchel); this.satchel = null;
+        this.audio.play('pickup'); this.banner('Satchel found', 'Return it to the merchant', 2); this.save('quest');
+      }
+    }
+    $('quest-line').textContent = questLine(q);
+  }
+
   renderShop() {
+    this.renderQuest();
     const p = this.player;
     $('shop-gold').textContent = `${p.gold.toLocaleString()} gold`;
     const box = $('shop-items'); box.innerHTML = '';
@@ -1058,6 +1107,7 @@ class Game {
     this.dropLoot(e);
     this.gainExp(e.exp);
     this.unlock('first');
+    this.questKill(e);
     if (e.cfg.boss) this.unlock('boss');
     const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4) * (this.iron ? 1.5 : 1) * (this.daily?.mod.id === 'iron' ? 2 : 1));
     this.player.gold += gold;
@@ -1437,6 +1487,7 @@ class Game {
     dot(0, 0, 5, this.tier === 3 ? '#c080ff' : '#6a5a8a');
     for (const b of this.world.beacons) { dot(b.x, b.z, 6, b.lit ? '#ffa040' : '#2a2a3a'); ctx.strokeStyle = '#ffd090'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc((b.x - p.x) * k, (b.z - p.z) * k, 6, 0, Math.PI * 2); ctx.stroke(); }
     for (const r of this.world.relics) if (!r.taken && Math.hypot(r.x - p.x, r.z - p.z) < 45) dot(r.x, r.z, 3.5, '#40e0ff');
+    if (this.quest?.kind === 'fetch' && !this.quest.have) dot(this.quest.x, this.quest.z, 4, '#60ff9a');
     for (const e of this.enemies) if (!e.dead) dot(e.pos.x, e.pos.z, e.cfg.boss ? 6 : 2.5, e.cfg.boss ? '#ff4020' : '#ff4a6a');
     ctx.restore();
     // player arrow (always up, since the map rotates with the camera)
@@ -1550,6 +1601,7 @@ class Game {
       this.updateMeteors(wdt);
       this.updateProps(wdt);
       this.updateLoot(sdt);
+      if (this.frame % 3 === 0) this.updateQuest();
       this.updateTutorial(dt);
       this.updateProgression(sdt);
       this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
