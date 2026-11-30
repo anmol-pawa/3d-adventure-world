@@ -69,5 +69,5 @@
 - [x] Fishing dock on each floor shore (B / button): wait for the bite, strike in time; gold, potions, rare Ember Koi
 - [x] Walkable dock deck (ground height follows the planks)
 - [x] Cooking: Silverfin from fishing → bonfire meal (+20% attack, HP regen, 2 min), saved
-- [ ] Seren camp scene at the bonfire (short dialogue when resting on new floors)
+- [x] Seren campfire talk: first rest on floors 2-5 plays a short conversation (once per floor, saved)
 - [ ] Weekly challenge seed with a harder modifier stack

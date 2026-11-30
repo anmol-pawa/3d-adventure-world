@@ -14,7 +14,7 @@ import { BESTIARY } from './bestiary.js';
 import { LORE } from './lore.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor } from './themes.js';
-import { Companion, ALLY_NAME } from './companion.js';
+import { Companion, ALLY_NAME, CAMP } from './companion.js';
 import { SHOP } from './shop.js';
 import { makeQuest, questLine } from './quests.js';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -1421,14 +1421,29 @@ class Game {
     this.save('cook');
   }
 
+  campTalk(lines) {
+    const el = $('camp'); let i = 0;
+    const next = () => {
+      if (i >= lines.length) { el.classList.remove('show'); return; }
+      const [who, txt] = lines[i++];
+      el.innerHTML = `<b class="${who === 'Seren' ? 'ally' : ''}">${who === 'You' ? esc(this.player.name) : who}</b><span>${txt}</span>`;
+      el.classList.add('show');
+      this.campT = setTimeout(next, 3200);
+    };
+    clearTimeout(this.campT); next();
+  }
+
   rest() {
     const p = this.player;
     p.hp = p.maxHp; p.slowT = 0; p.rootT = 0;
     if (this.ally.active && !this.ally.body.dead) this.ally.body.hp = this.ally.body.maxHp;
     this.world.nightTarget = (this.world.nightTarget || 0) > 0.5 ? 0 : 1;
-    this.audio.play('heal'); this.ally.say('back', true);
+    this.audio.play('heal');
     this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 50, color: 0xffb060, speed: 2, up: 3, size: 0.4, life: 1, gravity: -1, jitter: 1 });
     this.banner(this.world.nightTarget ? 'Night falls' : 'Dawn breaks', 'Rested: HP fully restored', 2.2);
+    const talk = CAMP[(this.floor - 1) % CAMP.length];
+    this.ach.camps = this.ach.camps || {};
+    if (talk && this.ally.active && !this.ally.body.dead && !this.ach.camps[this.floor]) { this.ach.camps[this.floor] = 1; this.campTalk(talk); }
     this.save('rest');
   }
 

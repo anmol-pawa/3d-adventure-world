@@ -432,3 +432,9 @@ body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important
 
 .pill-btn.cook { bottom: calc(136px + var(--sab)); background: linear-gradient(180deg, #ffe0a0, #ffb060); }
 #meal { font-size: 10px; font-weight: 700; color: #ffd8a0; text-shadow: 0 1px 2px #000; }
+
+#camp { position: absolute; left: 50%; bottom: calc(176px + var(--sab)); transform: translateX(-50%); width: min(440px, 60vw); display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; background: rgba(30,18,12,.85); border: 1px solid rgba(255,180,110,.45); opacity: 0; transition: opacity .3s; pointer-events: none; }
+#camp.show { opacity: 1; }
+#camp b { font-size: 11px; letter-spacing: 1px; color: #ffd27a; } #camp b.ally { color: #8ff0e0; }
+#camp span { font-size: 13px; line-height: 1.4; }
+@media (orientation: landscape) { #camp { left: 42%; } }

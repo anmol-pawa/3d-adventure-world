@@ -4,6 +4,15 @@ import { Player } from './player.js';
 
 export const ALLY_NAME = 'Seren';
 
+// one campfire conversation per themed floor (hero lines are short, Seren does the talking)
+export const CAMP = [
+  null,
+  [['Seren', 'Cold up here. I grew up three floors down, where it never snowed.'], ['You', 'Why climb, then?'], ['Seren', 'Someone has to see what\u2019s at the top. Might as well be us.']],
+  [['Seren', 'This forest hums at night. Do you hear it?'], ['You', 'Only the fire.'], ['Seren', 'Then I\u2019ll keep watch. You sleep. Switch at midnight?']],
+  [['Seren', 'My first blade was forged in a fire like the one under this island.'], ['You', 'What happened to it?'], ['Seren', 'I gave it to someone who needed it more. You\u2019d have done the same.']],
+  [['Seren', 'The stars are close enough to count. I stopped at a thousand.'], ['You', 'And?'], ['Seren', 'And I realised I\u2019d rather count floors with you. One more, partner.']],
+];
+
 const LINES = {
   boss: ['That\u2019s a big one. Hit it when I do and we\u2019ll switch!', 'Stay light on your feet. Those rings hurt.', 'Here it comes. Together!'],
   phase: ['It\u2019s getting angry. Good, that means it\u2019s hurting.', 'Careful, it\u2019s changing!'],
