@@ -39,3 +39,9 @@
 - [x] Merchant side quests (3 per floor): hunting contracts + lost satchel fetch, gold + EXP rewards, saved per slot
 - [x] Photo mode: frozen world, hidden HUD, orbit + zoom camera
 - [x] Native app mirrors saves to Capacitor Preferences (UserDefaults, never evicted) and restores at launch — needs on-device verification
+- [ ] Weather per floor: snowfall (Frostveil), drifting petals (Verdant), ash + embers (Ashen), shooting stars (Starfall)
+- [ ] Forge at the merchant: fuse 3 weapons of one rarity into one of the next rarity
+- [ ] Bestiary tab in Records: enemies met/slain, lore line, weaknesses
+- [ ] Boss Rush mode (unlocked after Floor 5): fight all floor bosses back to back
+- [ ] Frame-rate option (60 / 120) and a battery-saver particle cap
+- [ ] Seren banter lines (floor arrival, low HP, boss phase) and a Seren-specific Sword Skill
