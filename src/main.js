@@ -834,15 +834,20 @@ class Game {
   updateTutorial(dt) {
     const T = this.tut; if (T.step >= 99) return;
     T.t += dt;
-    const hint = (txt) => { const h = $('hint'); if (h.dataset.txt !== txt) { h.dataset.txt = txt; h.innerHTML = txt; } h.classList.toggle('show', !!txt); };
+    const hint = (txt, btn = null) => {
+      const h = $('hint'); if (h.dataset.txt !== txt) { h.dataset.txt = txt; h.innerHTML = txt; } h.classList.toggle('show', !!txt);
+      // ring the button being taught
+      document.querySelectorAll('.act.teach').forEach((b) => { if (b.id !== btn) b.classList.remove('teach'); });
+      if (btn && txt) $(btn).classList.add('teach');
+    };
     const p = this.player;
     const touch = matchMedia('(pointer: coarse)').matches;
     if (T.step === 0) { hint(touch ? 'Drag on the <b>left</b> side to move · drag on the <b>right</b> to look' : '<b>WASD</b> to move · drag mouse to look'); if (T.t > 2 && Math.hypot(p.vel.x, p.vel.z) > 3) { T.step = 1; T.t = 0; } }
     else if (T.step === 1) { hint('Follow the <b>◆ marker</b> to the first beacon'); if (T.t > 4) { T.step = 2; T.t = 0; hint(''); } }
     else if (T.step === 2) { if (this.nearestEnemy(p.pos, 12)) { T.step = 3; T.t = 0; } }
-    else if (T.step === 3) { hint(touch ? 'Tap <b>⚔</b> (or anywhere on the right) to strike · 3 hits make a combo' : '<b>J</b> or click to strike · 3 hits make a combo'); if (T.t > 5) { T.step = 4; T.t = 0; } }
-    else if (T.step === 4) { hint(touch ? 'Tap <b>»</b> to dash through attacks when the ground glows' : '<b>Shift</b> to dash through attacks when the ground glows'); if (T.t > 5) { T.step = 5; T.t = 0; hint(''); } }
-    else if (T.step === 5) { if (p.ember >= p.maxEmber) { hint(touch ? 'Ember full! Tap <b>✹</b> to unleash an Ember Nova' : 'Ember full! Press <b>E</b> for Ember Nova'); T.step = 6; T.t = 0; } }
+    else if (T.step === 3) { hint(touch ? 'Tap <b>⚔</b> (or anywhere on the right) to strike · 3 hits make a combo' : '<b>J</b> or click to strike · 3 hits make a combo', 'btn-attack'); if (T.t > 5) { T.step = 4; T.t = 0; } }
+    else if (T.step === 4) { hint(touch ? 'Tap <b>»</b> to dash through attacks when the ground glows' : '<b>Shift</b> to dash through attacks when the ground glows', 'btn-dash'); if (T.t > 5) { T.step = 5; T.t = 0; hint(''); } }
+    else if (T.step === 5) { if (p.ember >= p.maxEmber) { hint(touch ? 'Ember full! Tap <b>✹</b> to unleash an Ember Nova' : 'Ember full! Press <b>E</b> for Ember Nova', 'btn-nova'); T.step = 6; T.t = 0; } }
     else if (T.step === 6) { if (T.t > 5 || p.ember < p.maxEmber) { hint(''); T.step = 99; store.set('tutorialDone', true); } }
   }
 

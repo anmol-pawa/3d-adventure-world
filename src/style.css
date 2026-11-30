@@ -385,3 +385,7 @@ body.photo #vignette { box-shadow: inset 0 0 160px 40px rgba(10,0,30,.45); }
 #buttons { transform: scale(var(--btn-scale, 1)); transform-origin: bottom right; }
 body.in-game #buttons { opacity: var(--btn-op, 1); }
 body.lefty #buttons { transform: scaleX(-1) scale(var(--btn-scale, 1)); transform-origin: bottom left; }
+
+.act.teach { animation: teach 1.1s ease-in-out infinite; }
+@keyframes teach { 50% { box-shadow: 0 0 0 8px rgba(255,200,120,.45), 0 0 26px rgba(255,170,80,.8); } }
+body.calm .act.teach { animation: none; box-shadow: 0 0 0 4px rgba(255,200,120,.7); }
