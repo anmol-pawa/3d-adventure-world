@@ -117,6 +117,12 @@ export class Enemy {
     cfg.hp = Math.round(cfg.hp * (1 + tier * 0.35) * (1 + (floor - 1) * 0.6));
     cfg.dmg = Math.round(cfg.dmg * (1 + tier * 0.2) * (1 + (floor - 1) * 0.3));
     this.level = (floor - 1) * 6 + BASE_LV[type] + tier * 2;
+    if (cfg.boss) {
+      // each floor's boss wears its floor's colors and has a signature move
+      const sp = game.world.theme.special;
+      this.signature = sp || null;
+      if (sp) cfg.color = TYPES[sp].color;
+    }
     this.name = cfg.boss ? BOSS_NAMES[(floor - 1) % BOSS_NAMES.length] : NAMES[type];
     this.exp = Math.round(EXP[type] * (1 + (floor - 1) * 0.5) * (1 + tier * 0.25));
     this.cfg = cfg;
@@ -246,6 +252,7 @@ export class Enemy {
             if (dist < 6) this.beginAttack(r < 0.6 ? 'slam' : 'sweep');
             else if (r < 0.35) this.beginAttack('barrage');
             else if (r < 0.6) this.beginAttack('charge');
+            else if (this.signature && r < 0.72) this.beginAttack('signature');
             else if (this.phase === 3 && r < 0.75) this.beginAttack('meteor');
             else if (r < 0.8 && g.countAlive() < 6) this.beginAttack('summon');
             else this.beginAttack('slam');
@@ -313,10 +320,11 @@ export class Enemy {
     if (k === 'charge') return 2.5;
     if (k === 'explode') return 3.2;
     if (k === 'spikes') return 2.3;
+    if (k === 'signature') return this.signature === 'rime' ? 9 : this.signature === 'imp' ? 12 : 4;
     if (k === 'meteor') return 3;
     return 1.5;
   }
-  teleOffset() { return this.attackKind === 'melee' ? this.cfg.range * 0.5 : this.attackKind === 'sweep' ? 1.5 : 0; }
+  teleOffset() { if (this.attackKind === 'signature' && this.signature === 'rime') return 5; return this.attackKind === 'melee' ? this.cfg.range * 0.5 : this.attackKind === 'sweep' ? 1.5 : 0; }
 
   beginAttack(kind) {
     this.attackKind = kind; this.state = 'windup'; this.t = 0;
@@ -379,6 +387,55 @@ export class Enemy {
       case 'charge':
         this.state = 'charging'; this.t = 0; this.chargeHit = false; g.audio.play('roar');
         break;
+      case 'signature': {
+        const T = this.target || g.player;
+        if (this.signature === 'rime') {
+          // Frost Breath: a wide cone in front; slows and chills
+          g.audio.play('nova'); g.shake(0.6);
+          for (let i = 0; i < 70; i++) {
+            const a = this.yaw + (Math.random() - 0.5) * 1.1, sp = 10 + Math.random() * 12;
+            g.fx.emit(p.x + Math.sin(a) * 2, p.y + 2.5, p.z + Math.cos(a) * 2, { count: 1, color: 0xc0f0ff, speed: 0, up: 0, size: 0.9, life: 0.7, gravity: 0 });
+            const last = g.fx.cursor ? g.fx.cursor - 1 : g.fx.max - 1;
+            g.fx.vel[last * 3] = Math.sin(a) * sp; g.fx.vel[last * 3 + 1] = -1; g.fx.vel[last * 3 + 2] = Math.cos(a) * sp; g.fx.drag[last] = 1;
+          }
+          for (const E of g.combatants()) {
+            const dx = E.pos.x - p.x, dz = E.pos.z - p.z, d = Math.hypot(dx, dz);
+            const dot = (dx * f.x + dz * f.z) / (d || 1);
+            if (d < 11 && dot > Math.cos(0.6)) { g.hurtEntity(E, cfg.dmg, p, 10); if (E === g.player) g.applyStatus('slow', 3); }
+          }
+        } else if (this.signature === 'thorn') {
+          // Bramble Chase: a chain of root spikes that follows the target
+          g.audio.play('roar');
+          for (let i = 0; i < (this.phase >= 2 ? 6 : 4); i++) {
+            setTimeout(() => {
+              if (this.dead || g.state !== 'playing') return;
+              const tp = (this.target || g.player).pos, y = g.world.height(tp.x, tp.z);
+              g.spawnSpikes(tp.x, y, tp.z, cfg.color);
+              for (const E of g.combatants()) if (Math.hypot(E.pos.x - tp.x, E.pos.z - tp.z) < 1.8) { g.hurtEntity(E, Math.round(cfg.dmg * 0.6), tp, 3); if (E === g.player) g.applyStatus('root', 0.7); }
+            }, 450 + i * 520);
+          }
+        } else if (this.signature === 'imp') {
+          // Eruption: fire bursts out across the arena
+          g.audio.play('slam'); g.shake(1);
+          g.shockwaves.spawn(p.x, p.y, p.z, { color: cfg.color, maxR: 12, life: 0.6 });
+          for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 12; g.spawnFirePatch(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); }
+          for (let i = 0; i < 4; i++) { const a = Math.random() * Math.PI * 2; g.spawnMeteor(T.pos.x + Math.cos(a) * 3, T.pos.z + Math.sin(a) * 3, 1 + i * 0.3, cfg.dmg * 0.7); }
+        } else if (this.signature === 'star') {
+          // Starfall Blink: vanish, reappear beside the target, then a ring of star shards
+          g.fx.emit(p.x, p.y + 3, p.z, { count: 80, color: cfg.color, speed: 9, size: 0.6, life: 0.6, gravity: 0, jitter: 2 });
+          const a = Math.random() * Math.PI * 2;
+          this.pos.x = T.pos.x + Math.cos(a) * 6; this.pos.z = T.pos.z + Math.sin(a) * 6;
+          this.pos.y = g.world.height(this.pos.x, this.pos.z);
+          g.fx.emit(this.pos.x, this.pos.y + 3, this.pos.z, { count: 80, color: cfg.color, speed: 9, size: 0.6, life: 0.6, gravity: 0, jitter: 2 });
+          const n = this.phase >= 2 ? 18 : 12;
+          for (let i = 0; i < n; i++) {
+            const b = (i / n) * Math.PI * 2;
+            g.spawnProjectile(this.pos.x, this.pos.y + 2.5, this.pos.z, new THREE.Vector3(this.pos.x + Math.sin(b) * 20, this.pos.y + 1.5, this.pos.z + Math.cos(b) * 20), 11, cfg.dmg * 0.45, cfg.color, 0.25);
+          }
+          g.audio.play('enemyShoot');
+        }
+        break;
+      }
       case 'spikes': {
         const sp = this.spikePos, y = g.world.height(sp.x, sp.z);
         g.audio.play('slam'); g.shake(0.3);

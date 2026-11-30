@@ -1408,6 +1408,8 @@ class Game {
       $('boss-fill').style.width = Math.max(0, within) * 100 + '%';
       $('bossbar').dataset.seg = n;
       $('boss-mult').textContent = '×' + n;
+      const nm = `${boss.name} · Lv ${boss.level}`, nel = document.querySelector('#bossbar .name');
+      if (nel.textContent !== nm) nel.textContent = nm;
     }
   }
 

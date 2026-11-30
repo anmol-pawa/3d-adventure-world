@@ -25,6 +25,6 @@
 - [x] 14 achievements per slot with unlock toasts + Records tab
 - [x] Save codes: export a slot as EMBER1: code (copy), import into any slot on another device
 - [x] Floor-specific enemies: Rime Stalker (slows), Thornling (burrows, root spikes), Cinder Imp (fire trail), Star Wisp (blinks); SLOWED/ROOTED status
-- [ ] Unique signature attack per floor boss
+- [x] Floor boss signatures: Frost Breath (slow cone), Bramble Chase (root spikes), Eruption (fire field + meteors), Starfall Blink (teleport + star ring); boss tinted per floor
 - [x] Floor briefing lore card on arrival (+ Seren intro on Floor 2)
 - [x] Perfect Evade: dash through an attack → 1.4 s world slow-mo, +20 ember, achievement
