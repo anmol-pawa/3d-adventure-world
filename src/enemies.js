@@ -354,7 +354,7 @@ export class Enemy {
         break;
       }
       case 'recover':
-        if (this.t > (cfg.boss ? (this.phase === 2 ? 0.5 : 0.9) : 0.5)) { this.state = 'chase'; this.t = 0; }
+        if (this.t > (cfg.boss ? (this.phase === 2 ? 0.8 : 1.2) : 0.5)) { this.state = 'chase'; this.t = 0; }
         break;
     }
 
@@ -577,6 +577,7 @@ export class Enemy {
         }
       }
       m.glowMat.emissiveIntensity = 2.5 + wind * 6 + (cfg.boss && this.phase === 2 ? Math.sin(tt * 8) * 1.5 + 1.5 : 0);
+      if (cfg.boss && m.core) { const open = this.state === 'recover'; m.core.scale.setScalar(open ? 1.6 + Math.sin(tt * 20) * 0.2 : 1); }
       if (m.orbit) m.orbit.rotation.y += dt * (this.phase === 2 ? 3 : 1.2);
     }
     if (this.bubble) { this.bubble.rotation.y += dt; this.bubble.material.opacity = 0.15 + Math.sin(tt * 4) * 0.07; }

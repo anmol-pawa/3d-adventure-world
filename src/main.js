@@ -326,7 +326,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared, night: this.world.nightTarget || 0, skyRelic: !!this.world.skyRelic?.taken, chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
+      cleared: !!this.cleared, allyMastery: this.ally.body.mastery, night: this.world.nightTarget || 0, skyRelic: !!this.world.skyRelic?.taken, chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -356,6 +356,7 @@ class Game {
     this.ach = d.ach || { got: {}, parries: 0, switches: 0 };
     this.iron = !!d.iron;
     this.ally.weapon = d.allyWeapon || null;
+    this.ally.body.mastery = d.allyMastery || {};
     if (this.ally.weapon) this.ally.body.equip(this.ally.weapon);
     this.quest = d.quest || null; this.questsDone = d.questsDone || 0;
     if (this.quest) this.placeSatchel();
@@ -379,6 +380,7 @@ class Game {
   }
 
   newGame(slot, name, iron = false) {
+    this.ally.body.mastery = {};
     this.ally.weapon = null; this.ally.body.equip({ uid: 'ally', name: 'Tidesong', rarity: 'rare', atk: 0, crit: 5, cdr: 0, color: 0x50e0ff });
     this.slot = slot; this.floor = 1; this.daily = null; this.rush = null;
     this.resetRun();
@@ -653,7 +655,9 @@ class Game {
         ${equipped ? '' : `<div class="g-act"><button data-a="eq">Equip</button>${this.ally.active ? '<button data-a="give">Give to Seren</button>' : ''}<button data-a="drop">Scrap +${this.scrapValue(w)}g</button></div>`}
       </div>`;
     };
-    const allyW = this.ally.active ? `<p class="empty-note">Seren wields <b style="color:${rarityOf(this.ally.body.weapon).css}">${esc(this.ally.body.weapon.name)}</b> (ATK +${this.ally.body.weapon.atk}%)</p>` : '';
+    const am = this.ally.body, stars = (id) => '★'.repeat(am.masteryRank(id)) + '☆'.repeat(5 - am.masteryRank(id));
+    const allyM = this.ally.active ? `<p class="empty-note">Seren's skills (grow with SWITCH hits): ${am.skillSlots.filter(Boolean).map((id) => `${SKILLS[id].name} <span style="color:#ffd27a">${stars(id)}</span>`).join(' · ')}</p>` : '';
+    const allyW = allyM + (this.ally.active ? `<p class="empty-note">Seren wields <b style="color:${rarityOf(this.ally.body.weapon).css}">${esc(this.ally.body.weapon.name)}</b> (ATK +${this.ally.body.weapon.atk}%)</p>` : '');
     el.innerHTML = card(p.weapon, true) + allyW + (p.inventory.length ? `<div class="gear-list">${p.inventory.map((w) => card(w, false)).join('')}</div>` : '<p class="empty-note">No spare weapons yet. Hollow sometimes drop blades, and floor bosses always do.</p>') + `<p class="empty-note">Bag ${p.inventory.length} / 12</p><p class="gear-hint">Sword: balanced · Rapier: fast thrusts, +10% crit · Greatsword: slow, wide, heavy hits · Dual Blades: fast and wide, unlock Twin Tempest</p>`;
     el.querySelectorAll('.gear[data-uid]').forEach((g) => {
       const w = p.inventory.find((x) => x.uid === g.dataset.uid); if (!w) return;
@@ -807,7 +811,11 @@ class Game {
       const now = this.world.time, partnerHit = player.isAlly ? e.lastHeroHit : e.lastAllyHit;
       const isSwitch = this.ally.alive && partnerHit !== undefined && now - partnerHit < 1.5;
       if (player.isAlly) e.lastAllyHit = now; else e.lastHeroHit = now;
-      const dmg = Math.round(s.dmg * player.atkMul * (isCrit ? 1.8 : 1) * (isSwitch ? 1.5 : 1) * (0.9 + Math.random() * 0.2));
+      // boss weak point: the core is exposed while it recovers from an attack
+      const weak = e.cfg.boss && e.state === 'recover';
+      const dmg = Math.round(s.dmg * player.atkMul * (isCrit ? 1.8 : 1) * (isSwitch ? 1.5 : 1) * (weak ? 2 : 1) * (0.9 + Math.random() * 0.2));
+      if (weak && now - (this.lastWeakFx || 0) > 0.8) { this.lastWeakFx = now; this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 2.6 * e.cfg.scale, e.pos.z), 'WEAK POINT ×2', 'switch'); }
+      if (isSwitch && !player.isAlly) { const a = this.ally.body; for (const id of a.skillSlots) if (id) a.mastery[id] = (a.mastery[id] || 0) + 0.5; }
       if (isSwitch) { this.ach.switches++; if (player.isAlly) this.ally.say('switchHit'); }
       if (isSwitch && now - (this.lastSwitchFx || 0) > 1.2) { this.lastSwitchFx = now; this.dmg.spawn(new THREE.Vector3(e.pos.x, e.pos.y + 2.4 * e.cfg.scale, e.pos.z), 'SWITCH!', 'switch'); this.audio.play('crit'); }
       const dir = new THREE.Vector3(dx, 0, dz).normalize();
