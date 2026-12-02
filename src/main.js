@@ -635,6 +635,7 @@ class Game {
       ['Beacons', 'Step onto a beacon platform to start its trial. Survive 3 waves to light it, then choose an Ember Boon.'],
       ['Floor boss', 'Light all 3 beacons and return to the altar. Jump over the shockwave rings. Its gate leads to the next floor.'],
       ['Perfect Evade', 'Dash through an attack at the last moment to slow time and gain ember.'],
+      ['Parry', 'Start a swing just as a melee blow lands, facing the attacker, to deflect it and stagger them.'],
       ['Skill Chain', 'Use a different Sword Skill during the pause after one for +30% damage.'],
       ['SWITCH', 'From Floor 2, hit a foe Seren just struck (or the reverse) for +50% damage.'],
       ['Safe zone', 'The altar plaza keeps the Hollow out. The merchant there sells, forges and gives requests.'],
@@ -755,7 +756,7 @@ class Game {
     const a = this.ally.body, p = this.player;
     return a.pos.distanceTo(e.pos) < p.pos.distanceTo(e.pos) * 0.8 ? a : p;
   }
-  hurtEntity(T, dmg, from, kb) { if (T === this.player) this.hurtPlayer(dmg, from, kb); else if (T === this.ally.body) this.ally.hurt(dmg, from, kb); }
+  hurtEntity(T, dmg, from, kb, src = null) { if (T === this.player) this.hurtPlayer(dmg, from, kb, src); else if (T === this.ally.body) this.ally.hurt(dmg, from, kb); }
 
   aimTarget(entity, maxD) {
     const L = this.lockTarget;
@@ -965,8 +966,22 @@ class Game {
     this.score += Math.round(dmg * 2 * mult);
   }
 
-  hurtPlayer(dmg, from, kb = 8) {
+  hurtPlayer(dmg, from, kb = 8, src = null) {
     const p = this.player;
+    // timed parry: a swing started within 0.22 s of a melee blow, facing the attacker, deflects it
+    if (src && !src.cfg.boss && p.attack && p.attack.t < 0.22 && !p.dead && this.state === 'playing') {
+      const f = p.forward(), dx = src.pos.x - p.pos.x, dz = src.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+      if ((dx * f.x + dz * f.z) / d > 0.3) {
+        src.parried = true; src.state = 'stagger'; src.t = 0; src.stagger = 1.4; src.hideTele();
+        src.vel.x += (dx / d) * 9; src.vel.z += (dz / d) * 9;
+        const sp = new THREE.Vector3(p.pos.x + f.x, p.pos.y + 1.3, p.pos.z + f.z);
+        this.fx.emit(sp.x, sp.y, sp.z, { count: 36, color: 0xffffff, speed: 9, size: 0.35, life: 0.35, gravity: 4 });
+        this.dmg.spawn(sp, 'PARRY!', 'switch'); this.audio.play('crit'); this.hitstop = 0.12; this.shake(0.3); this.vibrate(20);
+        p.ember = Math.min(p.maxEmber, p.ember + 15);
+        this.ach.parries = (this.ach.parries || 0) + 1;
+        return;
+      }
+    }
     if (p.dead || this.state !== 'playing') return;
     if (p.invuln > 0) {
       // dashing through an attack at the last moment = Perfect Evade

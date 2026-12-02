@@ -413,7 +413,8 @@ export class Enemy {
         this.vel.x += f.x * 6; this.vel.z += f.z * 6;
         if (this.type === 'brute') { g.shake(0.5); g.audio.play('slam'); g.shockwaves.spawn(hx, p.y, hz, { color: cfg.color, maxR: this.attackRadius(), life: 0.35 }); g.fx.ring(hx, p.y + 0.2, hz, { color: cfg.color, count: 24, speed: 8 }); }
         if (d < this.attackRadius() + T.radius) {
-          g.hurtEntity(T, cfg.dmg, p, this.type === 'brute' ? 14 : 7);
+          g.hurtEntity(T, cfg.dmg, p, this.type === 'brute' ? 14 : 7, this);
+          if (this.parried) { this.parried = false; break; }
           if (this.affix === 'vampiric') { this.hp = Math.min(this.maxHp, this.hp + cfg.dmg * 0.6); g.fx.emit(this.pos.x, this.pos.y + 1.5, this.pos.z, { count: 10, color: 0xff2040, speed: 2, up: 2, size: 0.4, life: 0.6, gravity: -1 }); }
           if (cfg.onHit === 'slow' && T === g.player) g.applyStatus('slow', 2.5);
         }

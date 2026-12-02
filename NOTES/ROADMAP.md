@@ -77,5 +77,5 @@
 - [x] Bulwark Husk (floor 2+): shield blocks frontal hits (85% reduced); flank it or break guard with heavy hits (combo finisher, plunge, nova)
 - [x] Seren mastery: each hero SWITCH hit adds 0.5 use to her equipped skills; shown in Equipment, saved
 - [x] Boss weak point: core swells while the boss recovers (1.2 s / 0.8 s in phase 2); hits then deal ×2 with WEAK POINT callout
-- [ ] Parry window: attack right as an enemy strike lands to deflect it and stagger the attacker
+- [x] Timed parry: a swing started ≤0.22 s before a melee blow, facing the attacker, deflects it (no damage, 1.4 s stagger, +15 ember); bosses exempt
 - [ ] Floor 6+ remix: new boss variants (twin bosses) for the second cycle
