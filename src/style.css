@@ -442,3 +442,6 @@ body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important
 .card-holder { display: flex; flex-direction: column; align-items: center; gap: 4px; width: min(420px, 100%); }
 .result-card { width: 100%; max-width: 100%; border-radius: 12px; border: 1px solid rgba(255,210,150,.35); box-shadow: 0 8px 26px rgba(0,0,0,.45); -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
 .screen .share-btn { min-width: 0; padding: 6px 18px; font-size: 13px; }
+
+#twin-bar { margin-top: 6px; } #twin-bar span { font-size: 10px; letter-spacing: 3px; color: #c0b0ff; text-transform: uppercase; }
+#twin-bar .bar { height: 7px; } #twin-fill { height: 100%; background: linear-gradient(90deg, #5a40c0, #a080ff); }

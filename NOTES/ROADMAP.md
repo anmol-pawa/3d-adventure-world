@@ -78,4 +78,6 @@
 - [x] Seren mastery: each hero SWITCH hit adds 0.5 use to her equipped skills; shown in Equipment, saved
 - [x] Boss weak point: core swells while the boss recovers (1.2 s / 0.8 s in phase 2); hits then deal ×2 with WEAK POINT callout
 - [x] Timed parry: a swing started ≤0.22 s before a melee blow, facing the attacker, deflects it (no damage, 1.4 s stagger, +15 ember); bosses exempt
-- [ ] Floor 6+ remix: new boss variants (twin bosses) for the second cycle
+- [x] Twin guardians from Floor 6: two bosses at 65% HP each, second boss bar; felling one enrages the other (phase 2, +15% HP)
+- [ ] Seren signature skill "Tidal Lance" she uses when the hero is low on HP
+- [ ] Achievements for twin guardians and parries

@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 import { World, ISLAND_R } from './world.js';
 import { Player } from './player.js';
-import { Enemy, TELE } from './enemies.js';
+import { Enemy, TELE, BOSS_NAMES } from './enemies.js';
 import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
 import { hydrateFromNative, SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw, writeThumb, readThumb, deleteThumb } from './save.js';
 import { ACHIEVEMENTS } from './achievements.js';
@@ -258,7 +258,7 @@ class Game {
     this.tut = { step: store.get('tutorialDone', false) ? 99 : 0, t: 0 };
     this.world.altarCrystal.material.emissiveIntensity = 0.4;
     this.fish = null;
-    this.trial = null; this.boss = null; this.bossTriggered = false; this.lockTarget = null; this.slowmo = 0; this.cine = null; document.body.classList.remove('cine');
+    this.trial = null; this.boss = null; this.twin = null; this.bossTriggered = false; this.lockTarget = null; this.slowmo = 0; this.cine = null; document.body.classList.remove('cine');
     this.canvas.classList.remove('slowmo');
     this.spawnTimer = 6;
     if (!keepHero) { this.runTime = 0; this.score = 0; this.kills = 0; this.maxCombo = 0; this.ach = { got: {}, parries: 0, switches: 0 }; }
@@ -1530,6 +1530,16 @@ class Game {
     if (e.cfg.boss) this.unlock('boss');
     const gold = Math.round((e.cfg.boss ? 300 : e.cfg.score / 12) * (1 + (this.floor - 1) * 0.4) * (this.iron ? 1.5 : 1) * (this.hasMod('iron') ? 2 : 1));
     this.player.gold += gold;
+    const other = e.cfg.boss && [this.boss, this.twin].find((b) => b && b !== e && !b.dead);
+    if (other) {
+      // the surviving twin enrages and takes over the boss bar
+      this.boss = other; this.twin = null;
+      other.phase = Math.max(other.phase, 2); other.cfg.speed *= 1.25; other.hp = Math.min(other.maxHp, other.hp + other.maxHp * 0.15);
+      this.hitstop = 0.25; this.audio.play('roar'); this.shake(1);
+      this.banner(`${e.name} falls`, `${other.name} is enraged!`, 2.4);
+      this.ally.say('phase', true);
+      return;
+    }
     if (e.cfg.boss) {
       this.hitstop = 0.4;
       if (this.rush) this.rush.nextT = 3; else this.gateT = 2.5;
@@ -1718,9 +1728,17 @@ class Game {
       this.bossTriggered = true;
       this.world.altarCrystal.material.emissiveIntensity = 5;
       this.boss = this.spawnEnemy('warden', 0, -2, { tier: 0 });
+      this.twin = null;
+      if (this.floor >= 6) {
+        // second cycle: two guardians share the arena, each a bit frailer
+        this.twin = this.spawnEnemy('warden', 7, -6, { tier: 0 });
+        this.twin.name = BOSS_NAMES[this.floor % BOSS_NAMES.length];
+        for (const b of [this.boss, this.twin]) b.hp = b.maxHp = Math.round(b.maxHp * 0.65);
+        this.twin.cd = 2.5; // stagger their first attacks
+      }
       this.ally.say('boss', true);
       this.bossIntro(this.boss);
-      this.banner(`${this.boss.name} rises`, `Floor ${this.floor} Boss · jump over its shockwaves!`, 3);
+      this.banner(this.twin ? `${this.boss.name} & ${this.twin.name}` : `${this.boss.name} rises`, this.twin ? `Twin guardians · fell one and the other rages` : `Floor ${this.floor} Boss · jump over its shockwaves!`, 3);
       document.querySelector('#bossbar .name').textContent = `${this.boss.name} · Lv ${this.boss.level}`;
       this.shake(1);
     }
@@ -1747,7 +1765,7 @@ class Game {
   }
 
   objective() {
-    if (this.boss && !this.boss.dead) return { pos: this.boss.pos, label: 'Boss', text: `Defeat ${this.boss.name}` };
+    if (this.boss && !this.boss.dead) return { pos: this.boss.pos, label: 'Boss', text: this.twin && !this.twin.dead ? `Defeat ${this.boss.name} and ${this.twin.name}` : `Defeat ${this.boss.name}` };
     if (this.cleared) return { pos: new THREE.Vector3(0, this.world.altarY + 3, 0), label: 'Gate', text: `Step through the gate to Floor ${this.floor + 1}` };
     if (this.tier === 3) return { pos: new THREE.Vector3(0, this.world.altarY, 0), label: 'Altar', text: 'Return to the Altar' };
     if (this.trial) { const b = this.world.beacons[this.trial.i]; return { pos: new THREE.Vector3(b.x, b.y + 6, b.z), label: '', text: `Defend the flame — wave ${Math.min(this.trial.wave + 1, 3)}/3` }; }
@@ -1991,6 +2009,9 @@ class Game {
       $('boss-fill').style.width = Math.max(0, within) * 100 + '%';
       $('bossbar').dataset.seg = n;
       $('boss-mult').textContent = '×' + n;
+      const tw = this.twin && !this.twin.dead ? this.twin : null;
+      $('twin-bar').hidden = !tw;
+      if (tw) { $('twin-fill').style.width = (tw.hp / tw.maxHp) * 100 + '%'; $('twin-name').textContent = tw.name; }
       const nm = `${boss.name} · Lv ${boss.level}`, nel = document.querySelector('#bossbar .name');
       if (nel.textContent !== nm) nel.textContent = nm;
     }
