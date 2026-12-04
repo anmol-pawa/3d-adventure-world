@@ -120,6 +120,18 @@ export class Companion {
       }
       this.target = best;
     }
+    // Tidal Lance: rescue strike when the hero is in trouble
+    if (hero.hp < hero.maxHp * 0.35 && !hero.dead && this.target && !this.target.dead && !b.skill && !(b.postDelay > 0) && !((b.skillCd.tidal || 0) > 0)) {
+      const e = this.target;
+      b.yaw = Math.atan2(e.pos.x - b.pos.x, e.pos.z - b.pos.z);
+      b.tryStartSkill('tidal', g);
+      if (b.skill) {
+        const heal = Math.round(hero.maxHp * 0.15); hero.hp = Math.min(hero.maxHp, hero.hp + heal);
+        g.dmg.spawn(new THREE.Vector3(hero.pos.x, hero.pos.y + 2, hero.pos.z), '+' + heal, 'heal');
+        g.fx.emit(hero.pos.x, hero.pos.y + 1, hero.pos.z, { count: 30, color: 0x60f0ff, speed: 3, up: 3, size: 0.4, life: 0.7, gravity: -1 });
+        g.skillCallout(b.skill.def); this.say('heroLow', true);
+      }
+    }
     const inp = this.input; inp.clear();
     let tx, tz, want;
     if (this.target && !this.target.dead) {

@@ -26,6 +26,12 @@ export const SKILLS = {
     desc: 'Dual blades only: a ten-strike storm ending in a cross-slash.',
     hits: [0.08, 0.18, 0.28, 0.38, 0.48, 0.58, 0.68, 0.78, 0.88, 0.98].map((t) => ({ t, dmg: 17, range: 3.3, arc: 3.0, kb: 1 })).concat([{ t: 1.25, dmg: 80, range: 3.8, arc: 3.0, kb: 16, slam: true }]),
   },
+  // Seren only (not in SKILL_ORDER, so it never shows in the hero's menu)
+  tidal: {
+    id: 'tidal', name: 'Tidal Lance', unlock: 1, cd: 22, color: 0x40f0ff, dur: 0.55, delay: 0.3, pose: 'thrust', dash: 30, dashT: 0.3,
+    desc: 'Seren lunges to the rescue when her partner is in danger.',
+    hits: [0.08, 0.16, 0.24, 0.32].map((t) => ({ t, dmg: 34, range: 3, arc: 3.4, kb: 9 })),
+  },
 };
 export const SKILL_ORDER = ['sweep', 'arc', 'lance', 'cascade', 'tempest'];
 export const unlockedSkills = (level, cls) => SKILL_ORDER.filter((id) => SKILLS[id].unlock <= level && (!SKILLS[id].requires || SKILLS[id].requires === cls));

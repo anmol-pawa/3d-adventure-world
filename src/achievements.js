@@ -19,5 +19,7 @@ export const ACHIEVEMENTS = [
   { id: 'sky', name: 'Skyborne', desc: 'Glide up to a Sky Relic.' },
   { id: 'mimic', name: 'Not a Chest', desc: 'Meet a Gilded Mimic.' },
   { id: 'koi', name: 'Lucky Line', desc: 'Catch an Ember Koi.' },
+  { id: 'riposte', name: 'Riposte', desc: 'Parry 10 melee blows.' },
+  { id: 'twins', name: 'Double Trouble', desc: 'Defeat twin floor guardians.' },
   { id: 'lv20', name: 'Veteran', desc: 'Reach Lv 20.' },
 ];

@@ -979,6 +979,8 @@ class Game {
         this.dmg.spawn(sp, 'PARRY!', 'switch'); this.audio.play('crit'); this.hitstop = 0.12; this.shake(0.3); this.vibrate(20);
         p.ember = Math.min(p.maxEmber, p.ember + 15);
         this.ach.parries = (this.ach.parries || 0) + 1;
+        this.ach.ripostes = (this.ach.ripostes || 0) + 1;
+        if (this.ach.ripostes >= 10) this.unlock('riposte');
         return;
       }
     }
@@ -1541,6 +1543,7 @@ class Game {
       return;
     }
     if (e.cfg.boss) {
+      if (this.floor >= 6) this.unlock('twins');
       this.hitstop = 0.4;
       if (this.rush) this.rush.nextT = 3; else this.gateT = 2.5;
       this.banner(`${e.name} falls`, `Floor ${this.floor} cleared`, 3.2);

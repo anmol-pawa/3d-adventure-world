@@ -79,5 +79,7 @@
 - [x] Boss weak point: core swells while the boss recovers (1.2 s / 0.8 s in phase 2); hits then deal ×2 with WEAK POINT callout
 - [x] Timed parry: a swing started ≤0.22 s before a melee blow, facing the attacker, deflects it (no damage, 1.4 s stagger, +15 ember); bosses exempt
 - [x] Twin guardians from Floor 6: two bosses at 65% HP each, second boss bar; felling one enrages the other (phase 2, +15% HP)
-- [ ] Seren signature skill "Tidal Lance" she uses when the hero is low on HP
-- [ ] Achievements for twin guardians and parries
+- [x] Seren "Tidal Lance": rescue dash-strike + 15% heal when the hero drops below 35% HP (22 s cooldown)
+- [x] Achievements: Riposte (10 melee parries), Double Trouble (twin guardians)
+- [ ] Hero emotes/idle animations at the bonfire (sit, stretch)
+- [ ] Boss arena hazards on floors 6+ (erupting vents around the altar)
