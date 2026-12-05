@@ -248,6 +248,8 @@ class Game {
     this.player.pos.y = this.world.height(this.player.pos.x, this.player.pos.z);
     for (const w of this.waves) this.scene.remove(w.mesh);
     for (const m of this.meteors) this.scene.remove(m.ring, m.rock);
+    for (const v of this.vents || []) this.scene.remove(v.ring);
+    this.vents = []; this.ventT = 4;
     for (const L of this.loot) this.scene.remove(L.g);
     for (const o of this.props) this.scene.remove(o.g);
     this.props = [];
@@ -1186,6 +1188,34 @@ class Game {
     this.meteors.push({ x, y, z, t: 0, delay, dmg: Math.round(dmg), ring, rock });
   }
 
+  // arena vents (floor 6+ boss fights): telegraph, then a pillar of fire that hurts anything standing on it
+  updateVents(dt) {
+    const live = this.boss && !this.boss.dead && this.boss.state !== 'spawn' && this.floor >= 6 && !this.cine;
+    this.vents = this.vents || [];
+    if (live) {
+      this.ventT = (this.ventT ?? 4) - dt;
+      if (this.ventT <= 0) {
+        this.ventT = 5.5 + Math.random() * 2;
+        for (let i = 0; i < 3; i++) {
+          const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 11, x = Math.cos(a) * r, z = Math.sin(a) * r, y = this.world.height(x, z);
+          const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 1, 28), new THREE.MeshBasicMaterial({ color: 0xff6a20, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+          ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + 0.13, z); ring.scale.setScalar(2.2); this.scene.add(ring);
+          this.vents.push({ x, y, z, ring, t: 0, fuse: 1.4 + i * 0.25 });
+        }
+      }
+    }
+    for (let i = this.vents.length - 1; i >= 0; i--) {
+      const v = this.vents[i]; v.t += dt;
+      v.ring.material.opacity = 0.3 + 0.5 * (Math.sin(v.t * 18) * 0.5 + 0.5);
+      if (Math.random() < dt * 25) this.fx.emit(v.x, v.y + 0.2, v.z, { count: 1, color: 0xff8030, speed: 1, up: 2, size: 0.4, life: 0.4, gravity: -1, jitter: 1.6 });
+      if (v.t >= v.fuse) {
+        this.explosion(v.x, v.y, v.z, 2.2, Math.round(this.player.maxHp * 0.12), 0xff5a20, null);
+        this.fx.emit(v.x, v.y + 1, v.z, { count: 50, color: 0xffa040, speed: 3, up: 14, size: 0.8, life: 0.8, gravity: 4, jitter: 1 });
+        this.scene.remove(v.ring); v.ring.geometry.dispose(); v.ring.material.dispose(); this.vents.splice(i, 1);
+      }
+    }
+  }
+
   updateMeteors(dt) {
     for (let i = this.meteors.length - 1; i >= 0; i--) {
       const m = this.meteors[i]; m.t += dt;
@@ -2089,6 +2119,7 @@ class Game {
       this.updatePickups(sdt);
       this.updateFlameWaves(sdt);
       this.updateMeteors(wdt);
+      this.updateVents(wdt);
       this.updateProps(wdt);
       this.updateDebris(sdt);
       this.updateLoot(sdt);

@@ -82,4 +82,4 @@
 - [x] Seren "Tidal Lance": rescue dash-strike + 15% heal when the hero drops below 35% HP (22 s cooldown)
 - [x] Achievements: Riposte (10 melee parries), Double Trouble (twin guardians)
 - [ ] Hero emotes/idle animations at the bonfire (sit, stretch)
-- [ ] Boss arena hazards on floors 6+ (erupting vents around the altar)
+- [x] Floor 6+ boss arena vents: 3 telegraphed eruptions every ~6 s (12% max HP), also hurt bosses lured onto them
