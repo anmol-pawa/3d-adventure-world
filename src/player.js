@@ -439,8 +439,17 @@ export class Player {
     if (!this.onGround) { this.legs[0].rotation.x = -0.5; this.legs[1].rotation.x = 0.3; }
     this.body.position.y = Math.abs(Math.cos(this.runPhase)) * 0.08 * runAmt + Math.sin(performance.now() * 0.002) * 0.015;
     this.body.rotation.x = damp(this.body.rotation.x, runAmt * 0.18 + (this.dashT > 0 ? 0.5 : 0), 10, dt);
+    // sitting at the bonfire: knees up, body lowered, a slow stretch at the end
+    if (this.sitT > 0) {
+      this.sitT = Math.max(0, this.sitT - dt);
+      if (mag > 0.1 || this.attack || this.dead) this.sitT = 0;
+      const k = Math.min(1, (3.2 - this.sitT) / 0.4, this.sitT / 0.4);
+      this.legs[0].rotation.x = -1.45 * k; this.legs[1].rotation.x = -1.3 * k;
+      this.body.position.y -= 0.55 * k;
+    }
     this.armL.pivot.rotation.x = -sw * 0.7;
     this.armL.pivot.rotation.z = 0.15;
+    if (this.sitT > 0 && this.sitT < 0.9) this.armL.pivot.rotation.x = -2.8 * Math.sin((0.9 - this.sitT) / 0.9 * Math.PI); // stretch before standing
 
     // right arm: idle hold vs swing keyframes
     const r = this.armR.pivot.rotation;

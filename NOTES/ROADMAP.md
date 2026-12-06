@@ -81,5 +81,7 @@
 - [x] Twin guardians from Floor 6: two bosses at 65% HP each, second boss bar; felling one enrages the other (phase 2, +15% HP)
 - [x] Seren "Tidal Lance": rescue dash-strike + 15% heal when the hero drops below 35% HP (22 s cooldown)
 - [x] Achievements: Riposte (10 melee parries), Double Trouble (twin guardians)
-- [ ] Hero emotes/idle animations at the bonfire (sit, stretch)
+- [x] Bonfire rest pose: hero turns to the fire, sits for ~3 s and stretches (moving cancels)
 - [x] Floor 6+ boss arena vents: 3 telegraphed eruptions every ~6 s (12% max HP), also hurt bosses lured onto them
+- [ ] Seren sits too during rest (and stands guard at night)
+- [ ] Combo finisher variety: hold attack on the 3rd hit for a charged spin

@@ -1508,6 +1508,8 @@ class Game {
 
   rest() {
     const p = this.player;
+    p.sitT = 3.2; p.vel.set(0, 0, 0);
+    const bf = this.world.bonfire; p.yaw = Math.atan2(bf.x - p.pos.x, bf.z - p.pos.z);
     p.hp = p.maxHp; p.slowT = 0; p.rootT = 0;
     if (this.ally.active && !this.ally.body.dead) this.ally.body.hp = this.ally.body.maxHp;
     this.world.nightTarget = (this.world.nightTarget || 0) > 0.5 ? 0 : 1;
@@ -1798,7 +1800,7 @@ class Game {
   }
 
   objective() {
-    if (this.boss && !this.boss.dead) return { pos: this.boss.pos, label: 'Boss', text: this.twin && !this.twin.dead ? `Defeat ${this.boss.name} and ${this.twin.name}` : `Defeat ${this.boss.name}` };
+    if (this.boss && !this.boss.dead) return { pos: this.boss.pos, label: 'Boss', text: this.twin && !this.twin.dead ? 'Defeat both guardians' : `Defeat ${this.boss.name}` };
     if (this.cleared) return { pos: new THREE.Vector3(0, this.world.altarY + 3, 0), label: 'Gate', text: `Step through the gate to Floor ${this.floor + 1}` };
     if (this.tier === 3) return { pos: new THREE.Vector3(0, this.world.altarY, 0), label: 'Altar', text: 'Return to the Altar' };
     if (this.trial) { const b = this.world.beacons[this.trial.i]; return { pos: new THREE.Vector3(b.x, b.y + 6, b.z), label: '', text: `Defend the flame — wave ${Math.min(this.trial.wave + 1, 3)}/3` }; }
