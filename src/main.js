@@ -18,6 +18,7 @@ import { Companion, ALLY_NAME, CAMP } from './companion.js';
 import { SHOP } from './shop.js';
 import { makeQuest, questLine } from './quests.js';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { Preferences } from '@capacitor/preferences';
 import { rollWeapon, dropChance, rarityOf, RARITIES, STARTER, CLASS_NAMES } from './loot.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -32,7 +33,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('emberfall.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) {
     try { localStorage.setItem('emberfall.' + k, JSON.stringify(v)); } catch { /* private mode */ }
-    if (window.Capacitor?.isNativePlatform?.()) import('@capacitor/preferences').then(({ Preferences }) => Preferences.set({ key: 'emberfall.' + k, value: JSON.stringify(v) })).catch(() => {});
+    if (window.Capacitor?.isNativePlatform?.()) Preferences.set({ key: 'emberfall.' + k, value: JSON.stringify(v) }).catch(() => {});
   },
 };
 
