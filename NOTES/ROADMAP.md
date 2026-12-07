@@ -83,5 +83,7 @@
 - [x] Achievements: Riposte (10 melee parries), Double Trouble (twin guardians)
 - [x] Bonfire rest pose: hero turns to the fire, sits for ~3 s and stretches (moving cancels)
 - [x] Floor 6+ boss arena vents: 3 telegraphed eruptions every ~6 s (12% max HP), also hurt bosses lured onto them
-- [ ] Seren sits too during rest (and stands guard at night)
-- [ ] Combo finisher variety: hold attack on the 3rd hit for a charged spin
+- [x] Seren sits across the bonfire when you rest
+- [x] Ember Whirl: keep holding attack through the 3rd combo strike for a spinning finisher
+- [ ] Public web deployment (GitHub Pages or Vercel) — waiting on the user's choice
+- [ ] Touch: hold-to-charge feedback ring on the attack button while Ember Whirl is primed

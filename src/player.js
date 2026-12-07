@@ -196,6 +196,7 @@ export class Player {
   }
 
   update(dt, input, camYaw, game) {
+    this.lastInput = input;
     const world = game.world;
     this.invuln = Math.max(0, this.invuln - dt);
     this.hurtT = Math.max(0, this.hurtT - dt);
@@ -339,6 +340,14 @@ export class Player {
     this.animate(dt, mag, game);
   }
 
+  chargedSpin(game) {
+    const base = SKILLS.sweep;
+    const def = { ...base, id: 'spin', name: 'Ember Whirl', color: this.weapon.color, hits: [{ t: 0.22, dmg: 55, range: 4.2, arc: 6.3, kb: 13 }, { t: 0.4, dmg: 30, range: 4.2, arc: 6.3, kb: 6 }], dur: 0.6, delay: 0.2 };
+    this.skill = { def, t: 0, next: 0, chain: 1 };
+    game.skillCallout(def);
+    game.shockwaves.spawn(this.pos.x, this.pos.y, this.pos.z, { color: this.weapon.color, maxR: 4.5, life: 0.4 });
+  }
+
   tryStartSkill(id, game) {
     const def = SKILLS[id];
     if (!def || def.unlock > this.level || (this.skillCd[id] || 0) > 0 || this.novaT) return;
@@ -424,6 +433,8 @@ export class Player {
     }
     if (k >= 1) {
       this.attack = null; this.comboWindow = 0.35;
+      // charged finisher: keep holding attack through the 3rd strike to unleash a spin
+      if (a.i === 2 && !this.isAlly && this.lastInput?.held?.has('attack')) { this.chargedSpin(game); return; }
       if (this.queued) this.startSwing((a.i + 1) % 3, game);
     }
   }

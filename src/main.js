@@ -638,6 +638,7 @@ class Game {
       ['Beacons', 'Step onto a beacon platform to start its trial. Survive 3 waves to light it, then choose an Ember Boon.'],
       ['Floor boss', 'Light all 3 beacons and return to the altar. Jump over the shockwave rings. Its gate leads to the next floor.'],
       ['Perfect Evade', 'Dash through an attack at the last moment to slow time and gain ember.'],
+      ['Ember Whirl', 'Keep holding attack through the 3rd strike of the combo to finish with a spinning slash.'],
       ['Parry', 'Start a swing just as a melee blow lands, facing the attacker, to deflect it and stagger them.'],
       ['Skill Chain', 'Use a different Sword Skill during the pause after one for +30% damage.'],
       ['SWITCH', 'From Floor 2, hit a foe Seren just struck (or the reverse) for +50% damage.'],
@@ -1511,6 +1512,12 @@ class Game {
     const p = this.player;
     p.sitT = 3.2; p.vel.set(0, 0, 0);
     const bf = this.world.bonfire; p.yaw = Math.atan2(bf.x - p.pos.x, bf.z - p.pos.z);
+    if (this.ally.active && !this.ally.body.dead) {
+      // Seren takes the other side of the fire
+      const a = this.ally.body, ang = Math.atan2(p.pos.z - bf.z, p.pos.x - bf.x) + Math.PI * 0.7;
+      a.pos.set(bf.x + Math.cos(ang) * 2, this.world.height(bf.x + Math.cos(ang) * 2, bf.z + Math.sin(ang) * 2), bf.z + Math.sin(ang) * 2);
+      a.vel.set(0, 0, 0); a.yaw = Math.atan2(bf.x - a.pos.x, bf.z - a.pos.z); a.sitT = 3.2;
+    }
     p.hp = p.maxHp; p.slowT = 0; p.rootT = 0;
     if (this.ally.active && !this.ally.body.dead) this.ally.body.hp = this.ally.body.maxHp;
     this.world.nightTarget = (this.world.nightTarget || 0) > 0.5 ? 0 : 1;

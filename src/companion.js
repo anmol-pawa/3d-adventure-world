@@ -133,6 +133,7 @@ export class Companion {
       }
     }
     const inp = this.input; inp.clear();
+    if (b.sitT > 0) { inp.move.x = 0; inp.move.y = 0; b.update(dt, inp, 0, g); return; } // resting by the fire
     let tx, tz, want;
     if (this.target && !this.target.dead) {
       const e = this.target;
