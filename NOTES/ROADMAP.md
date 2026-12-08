@@ -86,4 +86,6 @@
 - [x] Seren sits across the bonfire when you rest
 - [x] Ember Whirl: keep holding attack through the 3rd combo strike for a spinning finisher
 - [ ] Public web deployment (GitHub Pages or Vercel) — waiting on the user's choice
-- [ ] Touch: hold-to-charge feedback ring on the attack button while Ember Whirl is primed
+- [x] Attack button shows a filling ring while Ember Whirl is primed
+- [ ] Settings: "Hold attack for Ember Whirl" on/off (for players who mash)
+- [ ] Sound: rising charge tone while priming Ember Whirl

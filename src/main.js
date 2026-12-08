@@ -2031,6 +2031,10 @@ class Game {
     $('btn-nova').classList.toggle('ready', ready);
     $('btn-nova').style.setProperty('--charge', String(p.ember / p.maxEmber));
     $('btn-dash').style.setProperty('--cd', String(p.dashCd / (0.75 * p.dashCdMul)));
+    // Ember Whirl priming: ring fills on the attack button while holding through the 3rd strike
+    const priming = p.attack && p.attack.i === 2 && this.input.held.has('attack');
+    $('btn-attack').classList.toggle('charging', !!priming);
+    if (priming) $('btn-attack').style.setProperty('--ch', String(Math.min(1, p.attack.t / p.attack.s.dur)));
     $('score').textContent = Math.round(this.score).toLocaleString();
     $('gold').textContent = `${this.player.gold.toLocaleString()} g`;
     $('btn-potion').querySelector('b').textContent = this.player.potions;

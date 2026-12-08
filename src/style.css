@@ -445,3 +445,7 @@ body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important
 
 #twin-bar { margin-top: 6px; } #twin-bar span { font-size: 10px; letter-spacing: 3px; color: #c0b0ff; text-transform: uppercase; }
 #twin-bar .bar { height: 7px; } #twin-fill { height: 100%; background: linear-gradient(90deg, #5a40c0, #a080ff); }
+
+#btn-attack::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; opacity: 0; pointer-events: none;
+  background: conic-gradient(#ffd070 calc(var(--ch, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); transition: opacity .1s; }
+#btn-attack.charging::before { opacity: 1; filter: drop-shadow(0 0 6px #ffa040); }
