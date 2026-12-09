@@ -434,7 +434,7 @@ export class Player {
     if (k >= 1) {
       this.attack = null; this.comboWindow = 0.35;
       // charged finisher: keep holding attack through the 3rd strike to unleash a spin
-      if (a.i === 2 && !this.isAlly && this.lastInput?.held?.has('attack')) { this.chargedSpin(game); return; }
+      if (a.i === 2 && !this.isAlly && game.settings.whirl && this.lastInput?.held?.has('attack')) { this.chargedSpin(game); return; }
       if (this.queued) this.startSwing((a.i + 1) % 3, game);
     }
   }

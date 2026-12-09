@@ -41,7 +41,7 @@ class Game {
   constructor() {
     this.canvas = $('game');
     this.quality = store.get('quality', 'high');
-    this.settings = { sens: store.get('sens', 1), invert: store.get('invert', false), lefty: store.get('lefty', false), calm: store.get('calm', matchMedia('(prefers-reduced-motion: reduce)').matches), big: store.get('big', false), contrast: store.get('contrast', false) };
+    this.settings = { sens: store.get('sens', 1), invert: store.get('invert', false), lefty: store.get('lefty', false), whirl: store.get('whirl', true), calm: store.get('calm', matchMedia('(prefers-reduced-motion: reduce)').matches), big: store.get('big', false), contrast: store.get('contrast', false) };
     TELE.highContrast = this.settings.contrast;
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
@@ -208,6 +208,9 @@ class Game {
     const syncSeason = () => { $('opt-season').textContent = store.get('seasonal', true) ? 'On (December)' : 'Off'; };
     tap($('opt-season'), () => { store.set('seasonal', !store.get('seasonal', true)); syncSeason(); this.festive = store.get('seasonal', true) && new Date().getMonth() === 11; if (this.world.festive !== this.festive && this.floor === 1) this.banner('Seasonal decorations', 'Applies the next time Floor 1 loads', 2); });
     syncSeason();
+    const syncWhirl = () => { $('opt-whirl').textContent = this.settings.whirl ? 'On' : 'Off'; };
+    tap($('opt-whirl'), () => { this.settings.whirl = !this.settings.whirl; store.set('whirl', this.settings.whirl); syncWhirl(); });
+    syncWhirl();
     const syncFps = () => { $('opt-fps').textContent = this.fpsCap ? `${this.fpsCap} fps` : 'Auto (up to 120)'; };
     tap($('opt-fps'), () => { this.fpsCap = this.fpsCap === 0 ? 60 : this.fpsCap === 60 ? 30 : 0; store.set('fpsCap', this.fpsCap); syncFps(); });
     syncFps();
@@ -2032,7 +2035,9 @@ class Game {
     $('btn-nova').style.setProperty('--charge', String(p.ember / p.maxEmber));
     $('btn-dash').style.setProperty('--cd', String(p.dashCd / (0.75 * p.dashCdMul)));
     // Ember Whirl priming: ring fills on the attack button while holding through the 3rd strike
-    const priming = p.attack && p.attack.i === 2 && this.input.held.has('attack');
+    const priming = this.settings.whirl && p.attack && p.attack.i === 2 && this.input.held.has('attack');
+    if (priming && !this.wasPriming) this.audio.play('charge');
+    this.wasPriming = priming;
     $('btn-attack').classList.toggle('charging', !!priming);
     if (priming) $('btn-attack').style.setProperty('--ch', String(Math.min(1, p.attack.t / p.attack.s.dur)));
     $('score').textContent = Math.round(this.score).toLocaleString();

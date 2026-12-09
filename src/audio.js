@@ -98,6 +98,7 @@ export class Audio {
       case 'trial': [196, 233, 294].forEach((f, i) => this._tone(t + i * 0.15, 0.9, 'sawtooth', f, f, 0.08, this.delay, 0.02)); break;
       case 'roar': this._tone(t, 1.4, 'sawtooth', 110, 45, 0.4); this._noise(t, 1.2, 'bandpass', 500, 150, 0.6, 1); break;
       case 'victory': [392, 523, 659, 784, 1046].forEach((f, i) => this._tone(t + i * 0.18, 1.6, 'triangle', f, f, 0.12, this.delay, 0.02)); break;
+      case 'charge': this._tone(t, 0.32, 'triangle', 220, 880, 0.12); this._tone(t + 0.05, 0.3, 'sine', 440, 1320, 0.06, this.delay); break;
       case 'ui': this._tone(t, 0.06, 'sine', 1200, 1000, 0.08); break;
     }
   }
