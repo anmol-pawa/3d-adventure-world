@@ -11,6 +11,7 @@ export const CAMP = [
   [['Seren', 'This forest hums at night. Do you hear it?'], ['You', 'Only the fire.'], ['Seren', 'Then I\u2019ll keep watch. You sleep. Switch at midnight?']],
   [['Seren', 'My first blade was forged in a fire like the one under this island.'], ['You', 'What happened to it?'], ['Seren', 'I gave it to someone who needed it more. You\u2019d have done the same.']],
   [['Seren', 'The stars are close enough to count. I stopped at a thousand.'], ['You', 'And?'], ['Seren', 'And I realised I\u2019d rather count floors with you. One more, partner.']],
+  [['Seren', 'Listen. Bells, under the water.'], ['You', 'A whole city down there?'], ['Seren', 'A whole city that lost its keeper. Let\u2019s not make it two.']],
 ];
 
 const LINES = {

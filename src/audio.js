@@ -9,6 +9,7 @@ export class Audio {
     { chords: [[130.8, 196, 261.6, 329.6], [174.6, 220, 261.6, 349.2], [146.8, 220, 293.7, 370], [196, 246.9, 293.7, 392]], cutoff: 1100, sparkle: 2 },   // Verdant: bright C major, pastoral
     { chords: [[110, 164.8, 220, 261.6], [103.8, 155.6, 207.7, 261.6], [98, 146.8, 196, 233.1], [92.5, 138.6, 185, 233.1]], cutoff: 650, sparkle: 1 },     // Ashen: low, chromatic descent
     { chords: [[155.6, 233.1, 311.1, 392], [138.6, 207.7, 277.2, 349.2], [123.5, 185, 246.9, 311.1], [146.8, 220, 293.7, 370]], cutoff: 1300, sparkle: 4 }, // Starfall: lydian shimmer
+    { chords: [[146.8, 185, 220, 277.2], [123.5, 164.8, 207.7, 246.9], [130.8, 174.6, 220, 261.6], [110, 146.8, 185, 220]], cutoff: 1000, sparkle: 2 },     // Tidewrack: watery D major 7ths
   ];
   setMood(i) { this.mood = i % Audio.MOODS.length; if (this.padFilter) this.padFilter.frequency.setTargetAtTime(Audio.MOODS[this.mood].cutoff, this.ctx.currentTime, 2); }
 

@@ -45,5 +45,14 @@ export const THEMES = [
     sunColor: 0xe0b0ff, ground: { sand: 0xc0a8d0, grassA: 0x5a6aa0, grassB: 0x7a80c0, dry: 0x9a70b0, rock: 0x3a3060, snow: 0xf0e8ff },
     pine: [0x2a2040, 0x3a3a7a, 0x4a4a8a, 0x5a5a9a], round: [0x2a2040, 0x60e0ff], grass: 0x8a90e0, water: 0x2a2a6a, motes: 0xd0a0ff,
   },
+  {
+    name: 'Tidewrack Shoals', weather: 'bubbles', special: 'lurker', lore: 'A drowned city that the sea gave back. Coral grows over the old beacon stones, and something under the sand is listening.',
+    palettes: [
+      { top: 0x041a24, mid: 0x0c4a5a, horizon: 0x40d0c0, fog: 0x10505a, density: 0.0072, hemi: 0.85, sun: 2.2 },
+      { top: 0x1a70a0, mid: 0x60c8c8, horizon: 0xfff0c0, fog: 0x80c8c0, density: 0.0046, hemi: 1.3, sun: 3.0 },
+    ],
+    sunColor: 0xc0fff0, ground: { sand: 0xe8d8a8, grassA: 0x3a8a7a, grassB: 0x5ab0a0, dry: 0xd08a70, rock: 0x406070, snow: 0xf0fff8 },
+    pine: [0x3a4a50, 0x2a7a6a, 0x3a8a7a, 0x4a9a8a], round: [0x5a3a40, 0xff7a8a], grass: 0x60c0a8, water: 0x1a7a8a, motes: 0x90fff0,
+  },
 ];
 export const themeFor = (floor) => THEMES[(floor - 1) % THEMES.length];

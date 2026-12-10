@@ -3,12 +3,12 @@ import { damp, angleDamp, clamp } from './noise.js';
 import { mergeStatic } from './merge.js';
 import { BAL } from './balance.js';
 
-const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling', guard: 'Bulwark Husk', rime: 'Rime Stalker', thorn: 'Thornling', imp: 'Cinder Imp', star: 'Star Wisp' };
+const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling', guard: 'Bulwark Husk', lurker: 'Brine Lurker', rime: 'Rime Stalker', thorn: 'Thornling', imp: 'Cinder Imp', star: 'Star Wisp' };
 // floor specials reuse a base rig
-const MODEL = { guard: 'husk', rime: 'husk', imp: 'husk', thorn: 'shard', star: 'wisp' };
-const BASE_LV = { guard: 3, husk: 1, brute: 4, wisp: 2, shard: 2, warden: 6, rime: 3, thorn: 3, imp: 3, star: 3 };
-export const BOSS_NAMES = ['The Warden', 'Rimebound Sentinel', 'Thornmother', 'Cinder Tyrant', 'Astral Colossus'];
-export const EXP = { guard: 34, husk: 20, brute: 60, wisp: 26, shard: 18, warden: 600, rime: 32, thorn: 30, imp: 28, star: 34 };
+const MODEL = { lurker: 'shard', guard: 'husk', rime: 'husk', imp: 'husk', thorn: 'shard', star: 'wisp' };
+const BASE_LV = { lurker: 3, guard: 3, husk: 1, brute: 4, wisp: 2, shard: 2, warden: 6, rime: 3, thorn: 3, imp: 3, star: 3 };
+export const BOSS_NAMES = ['The Warden', 'Rimebound Sentinel', 'Thornmother', 'Cinder Tyrant', 'Astral Colossus', 'Drowned Leviathan'];
+export const EXP = { lurker: 32, guard: 34, husk: 20, brute: 60, wisp: 26, shard: 18, warden: 600, rime: 32, thorn: 30, imp: 28, star: 34 };
 
 export const TELE = { highContrast: false };
 
@@ -18,6 +18,7 @@ const TYPES = {
   guard:  { hp: 70,  speed: 2.9, radius: 0.6, scale: 1.1, dmg: 14, range: 1.8, windup: 0.7, cooldown: 1.4, score: 180, ember: 8, color: 0xc0a0ff, shielded: true },
   rime:   { hp: 55,  speed: 5.4, radius: 0.55, scale: 1.0, dmg: 12, range: 1.8, windup: 0.4, cooldown: 1.0, score: 160, ember: 7, color: 0x80d8ff, onHit: 'slow' },
   imp:    { hp: 40,  speed: 5.0, radius: 0.45, scale: 0.75, dmg: 9, range: 1.6, windup: 0.4, cooldown: 0.9, score: 150, ember: 6, color: 0xff6020, trail: true },
+  lurker: { hp: 64,  speed: 0, radius: 0.6, scale: 1.1, dmg: 16, range: 14, windup: 0.9, cooldown: 2.2, score: 175, ember: 8, color: 0x30e0c0, spikes: true },
   thorn:  { hp: 60,  speed: 0, radius: 0.6, scale: 1.1, dmg: 16, range: 14, windup: 0.95, cooldown: 2.4, score: 170, ember: 8, color: 0x70ff60, spikes: true },
   star:   { hp: 38,  speed: 4.4, radius: 0.5, scale: 0.9, dmg: 14, range: 13, windup: 0.6, cooldown: 1.8, score: 180, ember: 8, color: 0xd090ff, ranged: true, blink: true },
   shard:  { hp: 22,  speed: 6.2, radius: 0.45, scale: 0.8, dmg: 20, range: 2.0, windup: 0.6, cooldown: 1, score: 120, ember: 4, color: 0xffc030, explode: true },
@@ -487,6 +488,11 @@ export class Enemy {
           g.shockwaves.spawn(p.x, p.y, p.z, { color: cfg.color, maxR: 12, life: 0.6 });
           for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 12; g.spawnFirePatch(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); }
           for (let i = 0; i < 4; i++) { const a = Math.random() * Math.PI * 2; g.spawnMeteor(T.pos.x + Math.cos(a) * 3, T.pos.z + Math.sin(a) * 3, 1 + i * 0.3, cfg.dmg * 0.7); }
+        } else if (this.signature === 'lurker') {
+          // Tidal Surge: three rolling rings of water — jump each one
+          g.audio.play('roar'); g.shake(0.7);
+          g.spawnRingHazard(p.x, p.y, p.z, this.phase >= 2 ? 4 : 3, cfg.dmg * 0.6, 0x40e0ff);
+          g.fx.ring(p.x, p.y + 0.3, p.z, { count: 80, color: 0x80f0ff, speed: 14, size: 0.7, life: 0.6 });
         } else if (this.signature === 'star') {
           // Starfall Blink: vanish, reappear beside the target, then a ring of star shards
           g.fx.emit(p.x, p.y + 3, p.z, { count: 80, color: cfg.color, speed: 9, size: 0.6, life: 0.6, gravity: 0, jitter: 2 });

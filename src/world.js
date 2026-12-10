@@ -603,7 +603,7 @@ export class World {
     // weather particles around the player (wrap-around volume): embers, snow, petals, ash or star-glints
     const W = { embers: { n: 400, size: 0.18, add: true, rise: 1, sway: 0.4 }, snow: { n: 1700, size: 0.34, add: false, rise: -1.3, sway: 0.6, color: 0xffffff },
       petals: { n: 800, size: 0.4, add: false, rise: -0.55, sway: 1.6, color: 0xff9ad0 }, ash: { n: 1100, size: 0.3, add: false, rise: -0.8, sway: 0.5, color: 0x5a5050 },
-      stars: { n: 450, size: 0.2, add: true, rise: 0.25, sway: 0.2 } }[this.theme.weather || 'embers'];
+      stars: { n: 450, size: 0.2, add: true, rise: 0.25, sway: 0.2 }, bubbles: { n: 700, size: 0.24, add: true, rise: 0.7, sway: 0.5 } }[this.theme.weather || 'embers'];
     this.weather = W;
     const N = W.n;
     const geo = new THREE.BufferGeometry();

@@ -495,7 +495,7 @@ class Game {
     this.cine = { t: 0, dur: 2.6, boss: b };
     document.body.classList.add('cine');
     this.player.invuln = Math.max(this.player.invuln, 3);
-    const titles = ['Warden of the First Flame', 'Keeper of the Frozen Stair', 'Mother of the Overgrowth', 'Tyrant of the Caldera', 'Colossus of the Fallen Stars'];
+    const titles = ['Warden of the First Flame', 'Keeper of the Frozen Stair', 'Mother of the Overgrowth', 'Tyrant of the Caldera', 'Colossus of the Fallen Stars', 'Leviathan of the Drowned Bells'];
     const el = $('bosscard');
     el.innerHTML = `<small>Floor ${this.floor} Guardian</small><b>${b.name}</b><span>${titles[(this.floor - 1) % titles.length]}</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');

@@ -10,4 +10,6 @@ export const LORE = [
    'The Cinder Tyrant does not hate the beacons. It envies them.'],
   ['On Starfall Steppe the sky is close enough to touch, and some keepers tried. None came back down.',
    'Whoever reaches the top will find a door. No tablet says what is behind it.'],
+  ['Tidewrack Shoals sank in a single night. The tide took the city and kept the bells, and on calm days you can still hear them ring.',
+   'The Leviathan was the city\u2019s guardian before the water came. It still circles the altar, waiting for a keeper who never returned.'],
 ];

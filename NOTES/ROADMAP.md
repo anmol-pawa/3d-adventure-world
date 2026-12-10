@@ -90,4 +90,6 @@
 - [x] Settings: "Hold attack for Ember Whirl" on/off
 - [x] Rising charge tone when Ember Whirl primes
 - [ ] Controller: hold X through the 3rd hit for Ember Whirl (already works via held state — verify on a real pad)
-- [ ] New floor theme 6 "Tidewrack Shoals" (sunken ruins, coral, water specials) to extend the cycle
+- [x] Floor theme 6 "Tidewrack Shoals": teal coral palette, rising bubbles, Brine Lurker special, Drowned Leviathan boss (Tidal Surge rings), music mood, 2 lore tablets, Seren camp talk
+- [ ] Boss Rush: add round 6 (Drowned Leviathan)
+- [ ] Tidewrack terrain: more shallow lagoons (lower island floor) and coral clusters instead of pines
