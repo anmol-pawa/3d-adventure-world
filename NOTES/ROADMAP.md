@@ -91,5 +91,7 @@
 - [x] Rising charge tone when Ember Whirl primes
 - [ ] Controller: hold X through the 3rd hit for Ember Whirl (already works via held state — verify on a real pad)
 - [x] Floor theme 6 "Tidewrack Shoals": teal coral palette, rising bubbles, Brine Lurker special, Drowned Leviathan boss (Tidal Surge rings), music mood, 2 lore tablets, Seren camp talk
-- [ ] Boss Rush: add round 6 (Drowned Leviathan)
-- [ ] Tidewrack terrain: more shallow lagoons (lower island floor) and coral clusters instead of pines
+- [x] Boss Rush covers every floor boss (6 rounds incl. Drowned Leviathan)
+- [x] Tidewrack terrain: inland lagoons (~12% water) + branching coral instead of pines
+- [ ] Swimming: slow paddle in deep lagoons instead of an invisible wall (Tidewrack)
+- [ ] Records: per-floor clear times

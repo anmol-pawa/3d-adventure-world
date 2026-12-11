@@ -13,7 +13,7 @@ import { ACHIEVEMENTS } from './achievements.js';
 import { BESTIARY } from './bestiary.js';
 import { LORE } from './lore.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
-import { themeFor } from './themes.js';
+import { themeFor, THEMES } from './themes.js';
 import { Companion, ALLY_NAME, CAMP } from './companion.js';
 import { SHOP } from './shop.js';
 import { makeQuest, questLine } from './quests.js';
@@ -518,7 +518,7 @@ class Game {
     this.show('boards');
   }
 
-  // ---------- Boss Rush: all five floor bosses back to back (unlocked after Floor 5)
+  // ---------- Boss Rush: every floor boss back to back (unlocked after Floor 5)
   startBossRush() {
     this.daily = null; this.slot = null; this.iron = false;
     this.rush = { round: 1, startT: 0 };
@@ -544,7 +544,7 @@ class Game {
     this.boss = this.spawnEnemy('warden', 0, -2, { tier: 0 });
     this.state = 'playing'; this.start();
     this.bossIntro(this.boss);
-    this.banner(`Boss Rush ${r.round} / 5`, `${this.boss.name} · ${this.world.theme.name}`, 2.5);
+    this.banner(`Boss Rush ${r.round} / ${THEMES.length}`, `${this.boss.name} · ${this.world.theme.name}`, 2.5);
   }
 
   // ---------- Daily Trial: same island + modifier for everyone today; no save slot
@@ -2153,7 +2153,7 @@ class Game {
       this.audio.combat = damp(this.audio.combat, clamp(threat, 0, 1), 1, dt);
       if (this.gameOverT > 0) { this.gameOverT -= dt; if (this.gameOverT <= 0) this.endRun(false); }
       if (this.gateT > 0) { this.gateT -= dt; if (this.gateT <= 0) this.openGate(true); }
-      if (this.rush?.nextT > 0) { this.rush.nextT -= dt; if (this.rush.nextT <= 0) { if (this.rush.round < 5) { this.rush.round++; this.startRushRound(); } else this.endRun(true); } }
+      if (this.rush?.nextT > 0) { this.rush.nextT -= dt; if (this.rush.nextT <= 0) { if (this.rush.round < THEMES.length) { this.rush.round++; this.startRushRound(); } else this.endRun(true); } }
       if (this.gate) this.updateGate(dt);
     } else if (this.state === 'title') {
       // slow cinematic orbit on the title screen
@@ -2240,8 +2240,8 @@ class Game {
       const prev = store.get('rushBest', 0), isBest = won && (!prev || this.runTime < prev);
       if (isBest) store.set('rushBest', this.runTime);
       if (won) { const h = store.get('rushHistory', []); h.push({ t: this.runTime, at: Date.now() }); h.sort((a, b) => a.t - b.t); store.set('rushHistory', h.slice(0, 10)); }
-      const line = won ? `<p class="oath">All five floor bosses down in ${time}${isBest ? ' · new best!' : prev ? ` · best ${Math.floor(prev / 60)}:${String(Math.floor(prev % 60)).padStart(2, '0')}` : ''}</p>`
-        : `<p class="oath">Fell on round ${this.rush.round} of 5.</p>`;
+      const line = won ? `<p class="oath">All ${THEMES.length} floor bosses down in ${time}${isBest ? ' · new best!' : prev ? ` · best ${Math.floor(prev / 60)}:${String(Math.floor(prev % 60)).padStart(2, '0')}` : ''}</p>`
+        : `<p class="oath">Fell on round ${this.rush.round} of ${THEMES.length}.</p>`;
       $(won ? 'victory-stats' : 'gameover-stats').insertAdjacentHTML('afterbegin', line);
       if (won) { $('victory-title').textContent = 'Boss Rush cleared'; $('btn-again').hidden = true; }
       else { $('btn-retry').hidden = false; $('btn-retry').textContent = 'Retry Boss Rush'; }

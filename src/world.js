@@ -235,6 +235,8 @@ export class World {
     const ridge = 1 - Math.abs(fbm(this.noise2, x * 0.008 + 10, z * 0.008 - 4, 3));
     const mountains = Math.pow(ridge, 3) * 22 * smoothstep(0.35, 0.75, d) * smoothstep(1.0, 0.8, d);
     let h = island * (3.5 + base * 5 + mountains) - (1 - island) * 7;
+    // Tidewrack: inland lagoons where the noise dips
+    if (this.theme?.lagoons) h -= island * Math.max(0, this.noise2(x * 0.018 + 40, z * 0.018 - 20) - 0.05) * 9;
     return h;
   }
 
@@ -412,7 +414,19 @@ export class World {
     const c2 = new THREE.ConeGeometry(1.05, 2.0, 7); c2.translate(0, 3.5, 0);
     const c3 = new THREE.ConeGeometry(0.65, 1.5, 7); c3.translate(0, 4.4, 0);
     const paint = (g, hex) => { const col = new THREE.Color(hex); const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = col.r; a[i + 1] = col.g; a[i + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-    const pine = mergeGeometries([paint(trunk, this.theme.pine[0]), paint(c1, this.theme.pine[1]), paint(c2, this.theme.pine[2]), paint(c3, this.theme.pine[3])].map((g) => g.toNonIndexed()));
+    const coral = () => {
+      // branching coral: a few tilted tapering cones in warm reef colors
+      const parts = [];
+      const cols = [0xff7a8a, 0xffa060, 0xff5a9a, 0xf0d070];
+      for (let i = 0; i < 5; i++) {
+        const c = new THREE.CylinderGeometry(0.05, 0.22, 1.6 + (i % 3) * 0.6, 5); c.translate(0, 0.8, 0);
+        c.rotateZ((i - 2) * 0.32); c.rotateY(i * 1.3);
+        parts.push(paint(c, cols[i % 4]).toNonIndexed());
+      }
+      const base = new THREE.DodecahedronGeometry(0.5, 0); base.translate(0, 0.2, 0); parts.push(paint(base, 0x806070).toNonIndexed());
+      return mergeGeometries(parts);
+    };
+    const pine = this.theme.lagoons ? coral() : mergeGeometries([paint(trunk, this.theme.pine[0]), paint(c1, this.theme.pine[1]), paint(c2, this.theme.pine[2]), paint(c3, this.theme.pine[3])].map((g) => g.toNonIndexed()));
     const treeMat = makeOccluder(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 }), [0.22, 5.0]);
     // --- round "ember" trees (autumn colors)
     const t2 = new THREE.CylinderGeometry(0.15, 0.25, 2, 5); t2.translate(0, 1, 0);

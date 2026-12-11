@@ -5,7 +5,7 @@ A 3D action-adventure game built for iPhone (tuned for the iPhone 17 Pro; it als
 The Hollow, creatures of living obsidian, have smothered the island's flames. You play a hooded wanderer with an ember blade. Relight the three beacons, survive the trials at each one, then return to the central altar to face **the Warden**.
 
 ## Features
-- **3D world.** Procedurally generated low-poly floating islands across 5 themed floors (Emberfall Isle, Frostveil Reach, Verdant Hollow, Ashen Caldera, Starfall Steppe), cycling with rising difficulty.
+- **3D world.** Procedurally generated low-poly floating islands across 6 themed floors (Emberfall Isle, Frostveil Reach, Verdant Hollow, Ashen Caldera, Starfall Steppe, Tidewrack Shoals), cycling with rising difficulty.
 - **Rendering.** Dynamic soft shadows, HDR bloom, ACES tone mapping, MSAA, a sun lens flare, wind-swayed grass and trees, animated water, and a sky that brightens as you relight the beacons. Trees and pillars between the camera and the hero fade out with a dither.
 - **Combat.**
   - A 3-hit combo with aim assist and lock-on, plus dash, jump and Ember Nova.

@@ -46,7 +46,7 @@ export const THEMES = [
     pine: [0x2a2040, 0x3a3a7a, 0x4a4a8a, 0x5a5a9a], round: [0x2a2040, 0x60e0ff], grass: 0x8a90e0, water: 0x2a2a6a, motes: 0xd0a0ff,
   },
   {
-    name: 'Tidewrack Shoals', weather: 'bubbles', special: 'lurker', lore: 'A drowned city that the sea gave back. Coral grows over the old beacon stones, and something under the sand is listening.',
+    name: 'Tidewrack Shoals', lagoons: true, weather: 'bubbles', special: 'lurker', lore: 'A drowned city that the sea gave back. Coral grows over the old beacon stones, and something under the sand is listening.',
     palettes: [
       { top: 0x041a24, mid: 0x0c4a5a, horizon: 0x40d0c0, fog: 0x10505a, density: 0.0072, hemi: 0.85, sun: 2.2 },
       { top: 0x1a70a0, mid: 0x60c8c8, horizon: 0xfff0c0, fog: 0x80c8c0, density: 0.0046, hemi: 1.3, sun: 3.0 },
