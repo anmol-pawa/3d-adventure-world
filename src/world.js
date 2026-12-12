@@ -199,6 +199,9 @@ export class World {
     const along = dx * ca + dz * sa, side = -dx * sa + dz * ca;
     return along > -0.2 && along < 5.6 && Math.abs(side) < 0.95;
   }
+  // deep water you may swim in (Tidewrack lagoons), vs. the open sea at the island edge
+  swimmable(x, z) { return !!this.theme.lagoons && Math.hypot(x, z) < ISLAND_R * 0.8; }
+  blocked(x, z) { return this.height(x, z) < -0.9 && !this.onDock(x, z) && !this.swimmable(x, z); }
   groundAt(x, z) { const h = Math.max(this.height(x, z), -0.6); return this.onDock(x, z) ? Math.max(h, this.dock.deckY) : h; }
 
   buildChests() {

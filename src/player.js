@@ -273,6 +273,8 @@ export class Player {
     const ground = world.groundAt(this.pos.x, this.pos.z);
     const inWater = ground < 0.15;
     if (inWater) speed *= 0.6;
+    this.swimming = ground < -0.9 && world.swimmable(this.pos.x, this.pos.z);
+    if (this.swimming) { speed *= 0.65; if (mag > 0.1 && Math.random() < dt * 8) game.fx.emit(this.pos.x, 0.05, this.pos.z, { count: 2, color: 0xc0f0ff, speed: 1.5, up: 0.8, size: 0.35, life: 0.5, gravity: 4 }); }
     if (this.attack) speed *= CLASSES[this.weapon.cls || 'sword'].move;
     if (this.novaT) speed = 0;
     if (this.slowT > 0) speed *= 0.55;
@@ -300,9 +302,9 @@ export class Player {
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
     // don't walk into deep water
-    if (world.height(this.pos.x, this.pos.z) < -0.9 && !world.onDock(this.pos.x, this.pos.z)) {
-      if (world.height(this.pos.x, prevZ) >= -0.9) this.pos.z = prevZ;
-      else if (world.height(prevX, this.pos.z) >= -0.9) this.pos.x = prevX;
+    if (world.blocked(this.pos.x, this.pos.z)) {
+      if (!world.blocked(this.pos.x, prevZ)) this.pos.z = prevZ;
+      else if (!world.blocked(prevX, this.pos.z)) this.pos.x = prevX;
       else { this.pos.x = prevX; this.pos.z = prevZ; }
     }
     world.collide(this.pos, this.radius);
@@ -395,7 +397,7 @@ export class Player {
     }
     const prevX = this.pos.x, prevZ = this.pos.z;
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
-    if (world.height(this.pos.x, this.pos.z) < -0.9 && !world.onDock(this.pos.x, this.pos.z)) { this.pos.x = prevX; this.pos.z = prevZ; }
+    if (world.blocked(this.pos.x, this.pos.z)) { this.pos.x = prevX; this.pos.z = prevZ; }
     world.collide(this.pos, this.radius);
     this.vel.y -= 26 * dt; this.pos.y += this.vel.y * dt;
     const g2 = world.groundAt(this.pos.x, this.pos.z);

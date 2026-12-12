@@ -512,6 +512,7 @@ class Game {
     $('boards-body').innerHTML = `
       <div class="board"><h3>Best score</h3><p class="big">${store.get('best', 0).toLocaleString()}</p></div>
       <div class="board"><h3>Daily Trial</h3>${list(daily.map(([d, v]) => `<li${d === today ? ' class="today"' : ''}><span>${d}${d === today ? ' · today' : ''}</span><b>${v.toLocaleString()}</b></li>`), 'No Daily Trials played yet.')}</div>
+      <div class="board"><h3>Fastest floor clears</h3>${list(Object.entries(store.get('floorBest', {})).sort((a, b) => a[0] - b[0]).map(([f, t]) => `<li><span>Floor ${f} · ${themeFor(+f).name}</span><b>${mmss(t)}</b></li>`), 'Clear a floor to set a time.')}</div>
       <div class="board"><h3>Weekly Challenge</h3>${list(Object.entries(store.get('weekly', {})).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 8).map(([w, v]) => `<li><span>${w}</span><b>${v.toLocaleString()}</b></li>`), 'No Weekly Challenges played yet.')}</div>
       <div class="board"><h3>Boss Rush</h3>${list(rush.map((r) => `<li><span>${new Date(r.at).toLocaleDateString()}</span><b>${mmss(r.t)}</b></li>`), store.get('rushUnlocked', false) ? 'No clears yet.' : 'Clear Floor 5 to unlock Boss Rush.')}</div>
       <div class="board"><h3>Hall of the Fallen</h3>${list(fallen.map((f) => `<li><span>${esc(f.name)} · Lv ${f.level}</span><b>Floor ${f.floor}</b></li>`), 'No Iron Oath heroes have fallen.')}</div>`;
@@ -1634,6 +1635,11 @@ class Game {
   // ---------- floor gate (appears after the floor boss falls)
   openGate(announce) {
     this.cleared = true; this.bossTriggered = true;
+    if (announce && !this.daily && !this.rush) {
+      // best clear time for this floor
+      const fb = store.get('floorBest', {}), k = String(this.floor), t = Math.round(this.floorTime);
+      if (!fb[k] || t < fb[k]) { fb[k] = t; store.set('floorBest', fb); if (t > 0) this.banner('New floor record', `Floor ${this.floor} in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, 2.2); }
+    }
     this.world.altarCrystal.visible = false;
     const g = new THREE.Group();
     const stone = new THREE.MeshStandardMaterial({ color: 0xd8cce0, flatShading: true, roughness: 0.6 });

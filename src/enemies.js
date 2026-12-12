@@ -370,7 +370,7 @@ export class Enemy {
 
     const prevX = this.pos.x, prevZ = this.pos.z;
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
-    if (g.world.height(this.pos.x, this.pos.z) < -0.9) { this.pos.x = prevX; this.pos.z = prevZ; }
+    if (g.world.blocked(this.pos.x, this.pos.z)) { this.pos.x = prevX; this.pos.z = prevZ; }
     g.world.collide(this.pos, this.radius * 0.7);
     this.pos.y = Math.max(g.world.height(this.pos.x, this.pos.z), -0.6);
 

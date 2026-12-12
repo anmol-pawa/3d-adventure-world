@@ -93,5 +93,7 @@
 - [x] Floor theme 6 "Tidewrack Shoals": teal coral palette, rising bubbles, Brine Lurker special, Drowned Leviathan boss (Tidal Surge rings), music mood, 2 lore tablets, Seren camp talk
 - [x] Boss Rush covers every floor boss (6 rounds incl. Drowned Leviathan)
 - [x] Tidewrack terrain: inland lagoons (~12% water) + branching coral instead of pines
-- [ ] Swimming: slow paddle in deep lagoons instead of an invisible wall (Tidewrack)
-- [ ] Records: per-floor clear times
+- [x] Swimming in Tidewrack lagoons (65% speed, ripples); open sea still bounded
+- [x] Records: fastest clear time per floor (+ "New floor record" banner)
+- [ ] Swim visuals: lower the hero into the water and add a stroke animation
+- [ ] Underwater relic in a Tidewrack lagoon (dive to collect)
