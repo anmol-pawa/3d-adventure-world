@@ -332,7 +332,7 @@ class Game {
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared, allyMastery: this.ally.body.mastery, night: this.world.nightTarget || 0, skyRelic: !!this.world.skyRelic?.taken, chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
+      cleared: !!this.cleared, allyMastery: this.ally.body.mastery, night: this.world.nightTarget || 0, skyRelic: !!this.world.skyRelic?.taken, sunkenRelic: !!this.world.sunkenRelic?.taken, chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -352,6 +352,7 @@ class Game {
     this.world.night = this.world.nightTarget = d.night || 0; this.world.applyPalette(this.world.restore);
     (d.chests || []).forEach((o, i) => { const c = this.world.chests[i]; if (o && c) { c.opened = true; c.woke = true; c.lidPivot.rotation.x = -1.9; } });
     if (d.skyRelic && this.world.skyRelic) { this.world.skyRelic.taken = true; this.world.skyRelic.group.visible = false; }
+    if (d.sunkenRelic && this.world.sunkenRelic) { this.world.sunkenRelic.taken = true; this.world.sunkenRelic.group.visible = false; }
     if (d.pos) {
       p.pos.set(d.pos[0], 0, d.pos[2]);
       // never resume standing on an unlit beacon (it would start a trial instantly) — step back a little
@@ -646,6 +647,7 @@ class Game {
       ['Parry', 'Start a swing just as a melee blow lands, facing the attacker, to deflect it and stagger them.'],
       ['Skill Chain', 'Use a different Sword Skill during the pause after one for +30% damage.'],
       ['SWITCH', 'From Floor 2, hit a foe Seren just struck (or the reverse) for +50% damage.'],
+      ['Swimming', 'Tidewrack lagoons are deep enough to swim. Jump while swimming to dive; a Sunken Relic glows on the deepest bed.'],
       ['Safe zone', 'The altar plaza keeps the Hollow out. The merchant there sells, forges and gives requests.'],
       ['Saving', 'The game autosaves at checkpoints and when you leave the app. Save codes move a slot to another device.'],
     ];
@@ -1775,6 +1777,23 @@ class Game {
         this.unlock('sky'); this.save('relic');
       }
     }
+    // sunken relic on the deepest lagoon bed (swim over it and dive)
+    const sk = this.world.sunkenRelic;
+    if (sk && !sk.taken) {
+      sk.gem.rotation.y += dt; sk.lid.rotation.x = -0.6 - Math.sin(this.world.time * 1.4) * 0.15;
+      if (Math.random() < dt * 4) this.fx.emit(sk.x, sk.y + 1, sk.z, { count: 1, color: 0xc0f0ff, speed: 0.3, up: 2.5, size: 0.25, life: 1.2, gravity: -1 });
+      const near = Math.hypot(p.pos.x - sk.x, p.pos.z - sk.z);
+      const showHint = near < 6 && p.swimming && !(p.diveT > 0);
+      if (showHint !== !!this._diveHint) { this._diveHint = showHint; this.hint2(showHint ? 'Jump to dive for the Sunken Relic' : ''); }
+      if (near < 2.6 && p.diveT > 0.3 && p.diveT < 1.3) {
+        sk.taken = true; sk.group.visible = false; this._diveHint = false; this.hint2('');
+        p.damageMul += 0.05; p.maxHp += 30; p.hp += 30; this.score += 2500; p.gold += 250;
+        this.audio.play('victory'); this.shake(0.3);
+        this.fx.emit(sk.x, 0.2, sk.z, { count: 140, color: 0x80e8ff, speed: 8, up: 6, size: 0.5, life: 1.3, gravity: 4 });
+        this.banner('Sunken Relic', 'Blade +5% · Vitality +30 · 250 gold', 2.6);
+        this.unlock('pearl'); this.save('relic');
+      }
+    }
     // boss trigger
     if (this.tier === 3 && !this.bossTriggered && Math.hypot(p.pos.x, p.pos.z) < 22) {
       this.bossTriggered = true;
@@ -2011,6 +2030,7 @@ class Game {
     for (const r of this.world.relics) if (!r.taken && Math.hypot(r.x - p.x, r.z - p.z) < 45) dot(r.x, r.z, 3.5, '#40e0ff');
     for (const u of this.world.updrafts) if (Math.hypot(u.x - p.x, u.z - p.z) < 60) { ctx.strokeStyle = 'rgba(255,200,120,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc((u.x - p.x) * k, (u.z - p.z) * k, 3.5, 0, Math.PI * 2); ctx.stroke(); }
     if (this.world.skyRelic && !this.world.skyRelic.taken && Math.hypot(this.world.skyRelic.x - p.x, this.world.skyRelic.z - p.z) < 60) dot(this.world.skyRelic.x, this.world.skyRelic.z, 4.5, '#ffd080');
+    const skr = this.world.sunkenRelic; if (skr && !skr.taken && Math.hypot(skr.x - p.x, skr.z - p.z) < 60) dot(skr.x, skr.z, 4.5, '#80e8ff');
     if (this.world.dock && Math.hypot(this.world.dock.x - p.x, this.world.dock.z - p.z) < 60) { ctx.fillStyle = '#c0e8ff'; ctx.font = '10px sans-serif'; ctx.fillText('≈', (this.world.dock.x - p.x) * k - 3, (this.world.dock.z - p.z) * k + 3); }
     for (const c of this.world.chests) if (!c.opened && Math.hypot(c.x - p.x, c.z - p.z) < 50) { ctx.fillStyle = '#e0b050'; ctx.fillRect((c.x - p.x) * k - 3, (c.z - p.z) * k - 2.5, 6, 5); }
     for (const t of this.world.tablets) if (Math.hypot(t.x - p.x, t.z - p.z) < 40) dot(t.x, t.z, 3, '#b0a0ff');

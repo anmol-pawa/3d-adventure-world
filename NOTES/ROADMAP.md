@@ -95,5 +95,9 @@
 - [x] Tidewrack terrain: inland lagoons (~12% water) + branching coral instead of pines
 - [x] Swimming in Tidewrack lagoons (65% speed, ripples); open sea still bounded
 - [x] Records: fastest clear time per floor (+ "New floor record" banner)
-- [ ] Swim visuals: lower the hero into the water and add a stroke animation
-- [ ] Underwater relic in a Tidewrack lagoon (dive to collect)
+- [x] Swim visuals: hero sinks to the shoulders, front-crawl strokes + flutter kick, treads water when idle (also fixed swim detection reading the clamped ground height)
+- [x] Sunken Relic on the deepest Tidewrack lagoon bed: swim over it and jump to dive (Pearl Diver achievement, saved per floor, minimap dot)
+- [x] Help tab: swimming + diving tip
+- [ ] Underwater look while diving: blue tint/fog on the camera when the hero is below the surface
+- [ ] Brine Lurkers can grab swimmers (break free by mashing attack)
+- [ ] Second lagoon collectible: tide shells that count toward a merchant trade

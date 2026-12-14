@@ -56,6 +56,7 @@ export class World {
     this.buildChests();
     this.buildNightLife();
     this.buildDock();
+    this.buildSunkenRelic();
     this.restoreTarget = 0; this.restore = 0;
     this.palettes = this.theme.palettes;
     this.applyPalette(0);
@@ -139,6 +140,30 @@ export class World {
     beam.position.y = 30; g.add(beam);
     g.position.set(best.x, best.h + 16, best.z); this.root.add(g);
     this.skyRelic = { x: best.x, y: best.h + 16, z: best.z, group: g, gem, ring, taken: false };
+  }
+
+  // Tidewrack: a relic resting on the deepest lagoon bed — swim over it and dive (jump) to collect
+  buildSunkenRelic() {
+    this.sunkenRelic = null;
+    if (!this.theme.lagoons) return;
+    let best = null;
+    for (let i = 0; i < 1500; i++) {
+      const a = this.rand() * Math.PI * 2, r = 15 + this.rand() * (ISLAND_R * 0.8 - 25), x = Math.cos(a) * r, z = Math.sin(a) * r, h = this.height(x, z);
+      if (h < -1.4 && (!best || h < best.h)) best = { x, z, h };
+    }
+    if (!best) return;
+    const g = new THREE.Group();
+    const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), new THREE.MeshStandardMaterial({ color: 0xe8fbff, emissive: 0x60e0ff, emissiveIntensity: 2.4, roughness: 0.15, metalness: 0.3 }));
+    pearl.position.y = 0.7; g.add(pearl);
+    const shellMat = new THREE.MeshStandardMaterial({ color: 0xf0b0c0, roughness: 0.5, flatShading: true, side: THREE.DoubleSide });
+    const lower = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), shellMat); lower.position.y = 0.55; g.add(lower);
+    const lid = new THREE.Group(); lid.position.set(0, 0.55, -0.85); g.add(lid);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), shellMat); top.position.z = 0.85; lid.add(top);
+    lid.rotation.x = -0.6;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 9, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x80e8ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    beam.position.y = 4.5; g.add(beam);
+    g.position.set(best.x, best.h, best.z); this.root.add(g);
+    this.sunkenRelic = { x: best.x, y: best.h, z: best.z, group: g, gem: pearl, lid, taken: false };
   }
 
   // night life: glowing mushrooms + fireflies (both fade in with night)
@@ -228,7 +253,7 @@ export class World {
     }
   }
 
-  resetRelics() { for (const r of this.relics) { r.taken = false; r.group.visible = true; } if (this.skyRelic) { this.skyRelic.taken = false; this.skyRelic.group.visible = true; } for (const c of this.chests || []) { c.woke = false; c.opened = false; c.hold = 0; c.lidPivot.rotation.x = 0; c.guards = null; } }
+  resetRelics() { for (const r of this.relics) { r.taken = false; r.group.visible = true; } if (this.skyRelic) { this.skyRelic.taken = false; this.skyRelic.group.visible = true; } if (this.sunkenRelic) { this.sunkenRelic.taken = false; this.sunkenRelic.group.visible = true; } for (const c of this.chests || []) { c.woke = false; c.opened = false; c.hold = 0; c.lidPivot.rotation.x = 0; c.guards = null; } }
 
   rawHeight(x, z) {
     const d = Math.hypot(x, z) / ISLAND_R;

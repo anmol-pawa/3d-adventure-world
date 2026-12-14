@@ -240,8 +240,15 @@ export class Player {
       this.attack = null;
       game.audio.play('dash');
     }
+    if (this.diveT > 0) this.diveT = Math.max(0, this.diveT - dt);
     if (input.consume('jump')) {
-      if (this.onGround && !this.attack) {
+      if (this.swimming && !this.isAlly) {
+        // in deep water, jump dives under for a moment instead
+        if (!(this.diveT > 0)) {
+          this.diveT = 1.6; game.audio.play('dash');
+          game.fx.emit(this.pos.x, 0.05, this.pos.z, { count: 16, color: 0xd8f4ff, speed: 3, up: 3, size: 0.35, life: 0.6, gravity: 6 });
+        }
+      } else if (this.onGround && !this.attack) {
         this.vel.y = 9.5; this.onGround = false; game.audio.play('jump');
         game.fx.emit(this.pos.x, this.pos.y + 0.1, this.pos.z, { count: 8, color: 0xd8c0a0, speed: 3, up: 0.5, size: 0.35, life: 0.4, gravity: 2 });
       } else if (!this.onGround && !this.isAlly) {
@@ -273,7 +280,8 @@ export class Player {
     const ground = world.groundAt(this.pos.x, this.pos.z);
     const inWater = ground < 0.15;
     if (inWater) speed *= 0.6;
-    this.swimming = ground < -0.9 && world.swimmable(this.pos.x, this.pos.z);
+    // groundAt clamps the shallows at -0.6, so read the raw seabed to find deep water
+    this.swimming = this.onGround && !this.gliding && world.height(this.pos.x, this.pos.z) < -0.9 && world.swimmable(this.pos.x, this.pos.z);
     if (this.swimming) { speed *= 0.65; if (mag > 0.1 && Math.random() < dt * 8) game.fx.emit(this.pos.x, 0.05, this.pos.z, { count: 2, color: 0xc0f0ff, speed: 1.5, up: 0.8, size: 0.35, life: 0.5, gravity: 4 }); }
     if (this.attack) speed *= CLASSES[this.weapon.cls || 'sword'].move;
     if (this.novaT) speed = 0;
@@ -462,6 +470,29 @@ export class Player {
     }
     this.armL.pivot.rotation.x = -sw * 0.7;
     this.armL.pivot.rotation.z = 0.15;
+    // swimming: sink to the shoulders, lean into a front crawl, tread water when idle
+    this.swimK = damp(this.swimK || 0, this.swimming ? 1 : 0, 8, dt);
+    if (this.swimK > 0.01) {
+      const sk = this.swimK, stroking = clamp(moving / 4, 0, 1);
+      const tilt = 0.25 + stroking * 0.85;
+      this.swimPhase = (this.swimPhase || 0) + dt * (2.2 + stroking * 3.2);
+      const ph = this.swimPhase, bob = Math.sin(ph * 2) * 0.05;
+      // keep the head bobbing just above the surface (water plane is y=0)
+      // diving sinks the whole hero toward the lagoon bed and back up
+      const dive = this.diveT > 0 ? Math.sin((1 - this.diveT / 1.6) * Math.PI) : 0;
+      const bodyY = 0.12 - this.pos.y - 1.62 * Math.cos(tilt) + bob - dive * 2.1;
+      this.body.position.y = this.body.position.y * (1 - sk) + bodyY * sk;
+      this.body.rotation.x = this.body.rotation.x * (1 - sk) + tilt * sk;
+      // flutter kick
+      const kick = Math.sin(ph * 3) * (0.25 + stroking * 0.25);
+      this.legs[0].rotation.x = this.legs[0].rotation.x * (1 - sk) + (kick + 0.15) * sk;
+      this.legs[1].rotation.x = this.legs[1].rotation.x * (1 - sk) + (-kick + 0.15) * sk;
+      // left arm: windmill crawl while moving, slow sculling while treading
+      const crawlL = -((ph % (Math.PI * 2)) + Math.PI), scullL = -1.2 + Math.sin(ph) * 0.35;
+      this.armL.pivot.rotation.x = (-sw * 0.7) * (1 - sk) + (crawlL * stroking + scullL * (1 - stroking)) * sk;
+      this.armL.pivot.rotation.z = 0.15 + (0.25 + (1 - stroking) * Math.sin(ph) * 0.5) * sk;
+      if (stroking > 0.3 && Math.sin(ph) > 0.97 && Math.random() < 0.5 && game?.fx) game.fx.emit(this.pos.x + Math.sin(this.yaw) * 0.8, 0.05, this.pos.z + Math.cos(this.yaw) * 0.8, { count: 4, color: 0xd8f4ff, speed: 2, up: 2, size: 0.3, life: 0.45, gravity: 6 });
+    }
     if (this.sitT > 0 && this.sitT < 0.9) this.armL.pivot.rotation.x = -2.8 * Math.sin((0.9 - this.sitT) / 0.9 * Math.PI); // stretch before standing
 
     // right arm: idle hold vs swing keyframes
@@ -497,6 +528,13 @@ export class Player {
       r.set(-3.0, 0, -0.3); this.armL.pivot.rotation.set(-3.0, 0, 0.3);
     } else {
       r.x = damp(r.x, -0.5 + sw * 0.5, 12, dt); r.y = damp(r.y, 0.2, 12, dt); r.z = damp(r.z, -0.25, 12, dt);
+      if (Math.abs(r.x) > Math.PI && this.swimK < 0.05) r.x = Math.atan2(Math.sin(r.x), Math.cos(r.x)); // unwind after the crawl
+      if (this.swimK > 0.01) {
+        const sk = this.swimK, stroking = clamp(moving / 4, 0, 1), ph = this.swimPhase;
+        const crawlR = -(((ph + Math.PI) % (Math.PI * 2)) + Math.PI), scullR = -1.2 - Math.sin(ph) * 0.35;
+        r.x = r.x * (1 - sk) + (crawlR * stroking + scullR * (1 - stroking)) * sk;
+        r.z = r.z * (1 - sk) + (-0.25 - (1 - stroking) * Math.sin(ph) * 0.5) * sk;
+      }
       this.body.rotation.y = damp(this.body.rotation.y, 0, 10, dt);
     }
     // dual blades: the off hand mirrors the sword arm, half a beat behind
