@@ -514,6 +514,8 @@ export class Enemy {
         g.audio.play('slam'); g.shake(0.3);
         g.spawnSpikes(sp.x, y, sp.z, cfg.color);
         for (const T of g.combatants()) {
+          // Brine Lurkers rise under swimmers and drag them down
+          if (this.type === 'lurker' && T === g.player && T.swimming && !(T.grabT > 0) && Math.hypot(T.pos.x - sp.x, T.pos.z - sp.z) < 2.3 + T.radius) { g.grabPlayer(this); continue; }
           if (Math.hypot(T.pos.x - sp.x, T.pos.z - sp.z) < 2.3 + T.radius && T.pos.y - y < 1) {
             g.hurtEntity(T, cfg.dmg, sp, 4);
             if (T === g.player) g.applyStatus('root', 1.1);

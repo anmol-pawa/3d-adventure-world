@@ -205,6 +205,13 @@ export class Player {
     this.lastHurt += dt;
     this.postDelay = Math.max(0, this.postDelay - dt);
     this.slowT = Math.max(0, (this.slowT || 0) - dt); this.rootT = Math.max(0, (this.rootT || 0) - dt);
+    // held by a Brine Lurker: mash attack to break free (no other actions until then)
+    if (this.grabT > 0 && !this.isAlly) {
+      this.rootT = Math.max(this.rootT, 0.1); this.attack = null; this.diveT = 0;
+      for (const a of ['jump', 'dash', 'skill1', 'skill2']) input.consume(a);
+      if (input.consume('attack')) { this.grabT -= 0.55; game.shake(0.12); game.audio.play('hit'); }
+      if (this.grabT <= 0 || this.dead) game.releaseGrab(this.grabT <= 0 && !this.dead);
+    }
     if (this.mealT > 0) { this.mealT -= dt; if (!this.dead) this.hp = Math.min(this.maxHp, this.hp + dt * 2); }
     for (const k in this.skillCd) this.skillCd[k] = Math.max(0, this.skillCd[k] - dt);
     if (this.dead) { this.updateTrail(false); return; }
@@ -472,6 +479,7 @@ export class Player {
     this.armL.pivot.rotation.z = 0.15;
     // swimming: sink to the shoulders, lean into a front crawl, tread water when idle
     this.swimK = damp(this.swimK || 0, this.swimming ? 1 : 0, 8, dt);
+    if (this.swimK <= 0.01) this.diveDepth = 0;
     if (this.swimK > 0.01) {
       const sk = this.swimK, stroking = clamp(moving / 4, 0, 1);
       const tilt = 0.25 + stroking * 0.85;
@@ -480,6 +488,7 @@ export class Player {
       // keep the head bobbing just above the surface (water plane is y=0)
       // diving sinks the whole hero toward the lagoon bed and back up
       const dive = this.diveT > 0 ? Math.sin((1 - this.diveT / 1.6) * Math.PI) : 0;
+      this.diveDepth = dive * sk;
       const bodyY = 0.12 - this.pos.y - 1.62 * Math.cos(tilt) + bob - dive * 2.1;
       this.body.position.y = this.body.position.y * (1 - sk) + bodyY * sk;
       this.body.rotation.x = this.body.rotation.x * (1 - sk) + tilt * sk;

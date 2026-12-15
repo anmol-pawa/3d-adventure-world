@@ -1023,6 +1023,26 @@ class Game {
     }
   }
 
+  // a Brine Lurker has the hero: rooted, slowly hurt, mash attack to escape
+  grabPlayer(enemy) {
+    const p = this.player;
+    p.grabT = 2.4; p.grabBy = enemy; p.grabTick = 0;
+    this.hurtPlayer(enemy.cfg?.dmg ? Math.round(enemy.cfg.dmg * 0.5) : 8, enemy.pos, 0);
+    this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2.6, p.pos.z), 'GRABBED', 'parry');
+    this.hint2(matchMedia('(pointer: coarse)').matches ? 'Grabbed! Mash ⚔ to break free' : 'Grabbed! Mash J to break free');
+    this.vibrate(60);
+  }
+  releaseGrab(escaped) {
+    const p = this.player, e = p.grabBy;
+    p.grabT = 0; p.grabBy = null; p.rootT = 0; this.hint2('');
+    if (escaped) {
+      this.audio.play('shatter'); this.shake(0.2);
+      this.fx.emit(p.pos.x, 0.1, p.pos.z, { count: 30, color: 0xd8f4ff, speed: 6, up: 4, size: 0.4, life: 0.6, gravity: 6 });
+      if (e && !e.dead && e.hp > 0) { e.stagger = Math.max(e.stagger || 0, 1.2); e.cd = Math.max(e.cd || 0, 2.5); }
+      p.invuln = Math.max(p.invuln, 0.6);
+    }
+  }
+
   applyStatus(kind, t) {
     const p = this.player;
     if (kind === 'slow') p.slowT = Math.max(p.slowT || 0, t);
@@ -1777,6 +1797,17 @@ class Game {
         this.unlock('sky'); this.save('relic');
       }
     }
+    // held by a lurker: drowning damage, and it lets go on its own after a while
+    if (p.grabT > 0) {
+      p.grabTick += dt; p.grabHeld = (p.grabHeld || 0) + dt;
+      if (p.grabTick > 0.6) { p.grabTick = 0; this.hurtPlayer(4, p.grabBy?.pos || p.pos, 0); }
+      if (Math.random() < dt * 10) this.fx.emit(p.pos.x, 0.05, p.pos.z, { count: 2, color: 0xc0f0ff, speed: 2, up: 2, size: 0.3, life: 0.4, gravity: 6 });
+      if (p.grabHeld > 4 || !p.grabBy || p.grabBy.dead || !p.swimming) { p.grabHeld = 0; this.releaseGrab(false); }
+    } else p.grabHeld = 0;
+    // underwater look while diving: tint + caustics overlay, bubbles trailing up from the hero
+    const dd = p.isAlly ? 0 : (p.diveDepth || 0), uw = clamp((dd - 0.25) / 0.5, 0, 1);
+    if (uw !== this._uw) { this._uw = uw; $('underwater').style.opacity = uw.toFixed(2); this.audio.setMuffle?.(uw); }
+    if (uw > 0.3 && Math.random() < dt * 14) this.fx.emit(p.pos.x, p.pos.y + 0.8 - dd * 1.6, p.pos.z, { count: 1, color: 0xd8f8ff, speed: 0.4, up: 3, size: 0.22, life: 0.9, gravity: -2 });
     // sunken relic on the deepest lagoon bed (swim over it and dive)
     const sk = this.world.sunkenRelic;
     if (sk && !sk.taken) {

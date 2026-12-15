@@ -21,7 +21,9 @@ export class Audio {
     const c = this.ctx;
     this.master = c.createGain(); this.master.gain.value = 0.8;
     this.comp = c.createDynamicsCompressor();
-    this.master.connect(this.comp); this.comp.connect(c.destination);
+    // muffle filter (fully open normally; closes while the hero is underwater)
+    this.muffle = c.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000;
+    this.master.connect(this.muffle); this.muffle.connect(this.comp); this.comp.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
     this.music = c.createGain(); this.music.gain.value = 0.32; this.music.connect(this.master);
     // shared noise buffer
@@ -37,6 +39,7 @@ export class Audio {
     this.startMusic();
   }
 
+  setMuffle(k) { if (this.muffle) this.muffle.frequency.setTargetAtTime(20000 * Math.pow(500 / 20000, k), this.ctx.currentTime, 0.08); }
   setMuted(m) { if (this.master) this.master.gain.value = m ? 0 : 0.8; }
 
   _env(g, t, a, peak, dec) {

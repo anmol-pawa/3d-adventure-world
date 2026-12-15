@@ -98,6 +98,7 @@
 - [x] Swim visuals: hero sinks to the shoulders, front-crawl strokes + flutter kick, treads water when idle (also fixed swim detection reading the clamped ground height)
 - [x] Sunken Relic on the deepest Tidewrack lagoon bed: swim over it and jump to dive (Pearl Diver achievement, saved per floor, minimap dot)
 - [x] Help tab: swimming + diving tip
-- [ ] Underwater look while diving: blue tint/fog on the camera when the hero is below the surface
-- [ ] Brine Lurkers can grab swimmers (break free by mashing attack)
+- [x] Underwater look while diving: blue tint + moving caustics overlay, rising bubbles, muffled (low-passed) audio
+- [x] Brine Lurkers grab swimmers: rooted + drowning damage, mash attack to break free (lurker staggers), auto-release after 4 s
 - [ ] Second lagoon collectible: tide shells that count toward a merchant trade
+- [x] Settings: 'Reduce motion' also stops the underwater caustics animation
