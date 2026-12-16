@@ -328,11 +328,11 @@ class Game {
     return {
       name: p.name, floor: this.floor, level: p.level, exp: p.exp, hp: Math.ceil(p.hp), maxHp: p.maxHp, ember: p.ember,
       stats: { damageMul: p.damageMul, speedMul: p.speedMul, dashCdMul: p.dashCdMul, emberMul: p.emberMul, lifesteal: p.lifesteal, revive: p.revive, flameWave: p.flameWave, armor: p.armor, ignite: p.ignite },
-      gold: p.gold, potions: p.potions, upgrades: p.upgrades, fish: p.fish, mealT: Math.round(p.mealT || 0),
+      gold: p.gold, potions: p.potions, upgrades: p.upgrades, fish: p.fish, shells: p.shells || 0, mealT: Math.round(p.mealT || 0),
       boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
-      cleared: !!this.cleared, allyMastery: this.ally.body.mastery, night: this.world.nightTarget || 0, skyRelic: !!this.world.skyRelic?.taken, sunkenRelic: !!this.world.sunkenRelic?.taken, chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
+      cleared: !!this.cleared, allyMastery: this.ally.body.mastery, night: this.world.nightTarget || 0, skyRelic: !!this.world.skyRelic?.taken, sunkenRelic: !!this.world.sunkenRelic?.taken, shellsTaken: (this.world.shells || []).map((o) => o.taken), chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
       score: Math.round(this.score), kills: this.kills, maxCombo: this.maxCombo, runTime: this.runTime, floorTime: this.floorTime,
     };
   }
@@ -343,7 +343,7 @@ class Game {
     p.maxHp = d.maxHp || 100; p.hp = Math.max(1, Math.min(p.maxHp, d.hp || p.maxHp)); p.ember = d.ember || 0;
     Object.assign(p, d.stats || {});
     p.boons = d.boons || []; p.skillSlots = d.skillSlots || ['sweep', null];
-    p.gold = d.gold || 0; p.potions = d.potions ?? 1; p.upgrades = d.upgrades || {}; p.fish = d.fish || 0; p.mealT = d.mealT || 0;
+    p.gold = d.gold || 0; p.potions = d.potions ?? 1; p.upgrades = d.upgrades || {}; p.fish = d.fish || 0; p.shells = d.shells || 0; p.mealT = d.mealT || 0;
     p.mastery = d.mastery || {}; p.inventory = d.inventory || []; p.equip(d.weapon || { ...STARTER });
     (d.beacons || []).forEach((lit, i) => { if (lit && this.world.beacons[i]) this.world.lightBeacon(i); });
     this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
@@ -352,6 +352,7 @@ class Game {
     this.world.night = this.world.nightTarget = d.night || 0; this.world.applyPalette(this.world.restore);
     (d.chests || []).forEach((o, i) => { const c = this.world.chests[i]; if (o && c) { c.opened = true; c.woke = true; c.lidPivot.rotation.x = -1.9; } });
     if (d.skyRelic && this.world.skyRelic) { this.world.skyRelic.taken = true; this.world.skyRelic.group.visible = false; }
+    (d.shellsTaken || []).forEach((t, i) => { const o = this.world.shells?.[i]; if (t && o) { o.taken = true; o.mesh.visible = false; } });
     if (d.sunkenRelic && this.world.sunkenRelic) { this.world.sunkenRelic.taken = true; this.world.sunkenRelic.group.visible = false; }
     if (d.pos) {
       p.pos.set(d.pos[0], 0, d.pos[2]);
@@ -952,6 +953,8 @@ class Game {
   // first-run contextual hints
   updateTutorial(dt) {
     const T = this.tut; if (T.step >= 99) return;
+    // situational prompts (grabbed, dive, fishing…) take the hint line; the tutorial waits
+    if (this._hint2Active) return;
     T.t += dt;
     const hint = (txt, btn = null) => {
       const h = $('hint'); if (h.dataset.txt !== txt) { h.dataset.txt = txt; h.innerHTML = txt; } h.classList.toggle('show', !!txt);
@@ -1459,6 +1462,19 @@ class Game {
     const p = this.player;
     $('shop-gold').textContent = `${p.gold.toLocaleString()} gold`;
     const box = $('shop-items'); box.innerHTML = '';
+    // tide shell trade (shells gathered in the Tidewrack lagoons)
+    if ((p.shells || 0) > 0 || this.world.theme.lagoons) {
+      const have = p.shells || 0, ok = have >= 4 && p.inventory.length < 12;
+      const el = document.createElement('div');
+      el.className = 'ware' + (ok ? '' : ' off');
+      el.innerHTML = `<i>🐚</i><div><b>Shell trade (${have} held)</b><span>Four tide shells for a Rare-or-better blade.</span></div><button id="shell-trade" ${ok ? '' : 'disabled'}>4 🐚</button>`;
+      el.querySelector('button').onclick = () => {
+        if ((p.shells || 0) < 4 || p.inventory.length >= 12) return;
+        p.shells -= 4; const w = rollWeapon(Math.max(this.floor, 6), { minRarity: 1 });
+        p.inventory.push(w); this.lootToast(w); this.audio.play('victory'); this.renderShop(); this.save('shop');
+      };
+      box.appendChild(el);
+    }
     for (const it of SHOP) {
       const price = it.price(this), ok = p.gold >= price && it.can(this);
       const owned = it.id === 'potion' ? ` (${p.potions}/5)` : (it.id === 'whet' || it.id === 'charm') ? ` · bought ${p.upgrades[it.id] || 0}` : '';
@@ -1500,7 +1516,7 @@ class Game {
     if (F.t > F.bite + F.window) { this.hint2('It got away…'); this.endFish(); }
   }
   endFish() { this.fish = null; if (this.world.dock) this.world.dock.bob.visible = false; setTimeout(() => this.hint2(''), 1500); }
-  hint2(txt) { const h = $('hint'); h.innerHTML = txt; h.classList.toggle('show', !!txt); h.dataset.txt = txt; }
+  hint2(txt) { this._hint2Active = !!txt; const h = $('hint'); h.innerHTML = txt; h.classList.toggle('show', !!txt); h.dataset.txt = txt; }
   catchFish() {
     const p = this.player, r = Math.random();
     let msg;
@@ -1808,6 +1824,19 @@ class Game {
     const dd = p.isAlly ? 0 : (p.diveDepth || 0), uw = clamp((dd - 0.25) / 0.5, 0, 1);
     if (uw !== this._uw) { this._uw = uw; $('underwater').style.opacity = uw.toFixed(2); this.audio.setMuffle?.(uw); }
     if (uw > 0.3 && Math.random() < dt * 14) this.fx.emit(p.pos.x, p.pos.y + 0.8 - dd * 1.6, p.pos.z, { count: 1, color: 0xd8f8ff, speed: 0.4, up: 3, size: 0.22, life: 0.9, gravity: -2 });
+    // tide shells bob on the lagoons; swim through one to pick it up (trade them to the merchant)
+    for (const o of this.world.shells || []) {
+      if (o.taken) continue;
+      o.mesh.position.y = 0.15 + Math.sin(this.world.time * 2 + o.ph) * 0.08; o.mesh.rotation.y += dt * 0.8;
+      if (Math.hypot(p.pos.x - o.x, p.pos.z - o.z) < 1.6 && p.pos.y < 1) {
+        o.taken = true; o.mesh.visible = false; p.shells = (p.shells || 0) + 1;
+        this.audio.play('pickup');
+        this.fx.emit(o.x, 0.3, o.z, { count: 24, color: 0xffb0c8, speed: 4, up: 3, size: 0.35, life: 0.7, gravity: 5 });
+        this.banner('Tide Shell', `${p.shells} held · the merchant trades 4 for a rare blade`, 1.6);
+        if (p.shells >= 12) this.unlock('shells');
+        this.save('shell');
+      }
+    }
     // sunken relic on the deepest lagoon bed (swim over it and dive)
     const sk = this.world.sunkenRelic;
     if (sk && !sk.taken) {

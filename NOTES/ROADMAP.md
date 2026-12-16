@@ -100,5 +100,9 @@
 - [x] Help tab: swimming + diving tip
 - [x] Underwater look while diving: blue tint + moving caustics overlay, rising bubbles, muffled (low-passed) audio
 - [x] Brine Lurkers grab swimmers: rooted + drowning damage, mash attack to break free (lurker staggers), auto-release after 4 s
-- [ ] Second lagoon collectible: tide shells that count toward a merchant trade
+- [x] Tide shells: 6 per Tidewrack floor bob on the lagoons; merchant trades 4 for a Rare-or-better blade (Beachcomber achievement at 12 held)
+- [x] Fix: Tidewrack hunting contract read "Cull the undefined" (lurker/guard missing from quest names)
+- [x] Situational prompts (grabbed, dive, fishing) now take priority over the tutorial hint line
 - [x] Settings: 'Reduce motion' also stops the underwater caustics animation
+- [ ] Lurker hunting contract: check enough Brine Lurkers spawn on a Tidewrack floor to finish 12
+- [ ] Records: count Sunken Relics and shells traded across all runs

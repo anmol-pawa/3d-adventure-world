@@ -1,5 +1,5 @@
 // Merchant side quests: hunting contracts and lost satchels. Up to 3 per floor.
-const HUNT_NAMES = { husk: 'Hollow Husks', wisp: 'Gloom Wisps', brute: 'Obsidian Brutes', shard: 'Shardlings', rime: 'Rime Stalkers', thorn: 'Thornlings', imp: 'Cinder Imps', star: 'Star Wisps' };
+const HUNT_NAMES = { husk: 'Hollow Husks', wisp: 'Gloom Wisps', brute: 'Obsidian Brutes', shard: 'Shardlings', rime: 'Rime Stalkers', thorn: 'Thornlings', imp: 'Cinder Imps', star: 'Star Wisps', lurker: 'Brine Lurkers', guard: 'Bulwark Husks' };
 
 export function makeQuest(game, n) {
   const floor = game.floor, sp = game.world.theme.special;

@@ -57,6 +57,7 @@ export class World {
     this.buildNightLife();
     this.buildDock();
     this.buildSunkenRelic();
+    this.buildShells();
     this.restoreTarget = 0; this.restore = 0;
     this.palettes = this.theme.palettes;
     this.applyPalette(0);
@@ -166,6 +167,22 @@ export class World {
     this.sunkenRelic = { x: best.x, y: best.h, z: best.z, group: g, gem: pearl, lid, taken: false };
   }
 
+  // Tidewrack: glowing tide shells drifting on the lagoons (swim through them to collect)
+  buildShells() {
+    this.shells = [];
+    if (!this.theme.lagoons) return;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffd8e0, emissive: 0xff90b0, emissiveIntensity: 1.6, roughness: 0.4, flatShading: true });
+    const geo = new THREE.ConeGeometry(0.32, 0.55, 7); geo.rotateX(Math.PI / 2);
+    let tries = 0;
+    while (this.shells.length < 6 && tries++ < 4000) {
+      const a = this.rand() * Math.PI * 2, r = 12 + this.rand() * (ISLAND_R * 0.8 - 20), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (this.height(x, z) > -1.2 || this.shells.some((o) => Math.hypot(o.x - x, o.z - z) < 14)) continue;
+      if (this.sunkenRelic && Math.hypot(this.sunkenRelic.x - x, this.sunkenRelic.z - z) < 6) continue;
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, 0.15, z); m.rotation.y = this.rand() * 6.28; this.root.add(m);
+      this.shells.push({ x, z, mesh: m, taken: false, ph: this.rand() * 6.28 });
+    }
+  }
+
   // night life: glowing mushrooms + fireflies (both fade in with night)
   buildNightLife() {
     const rand = this.rand, dummy = new THREE.Object3D();
@@ -253,7 +270,7 @@ export class World {
     }
   }
 
-  resetRelics() { for (const r of this.relics) { r.taken = false; r.group.visible = true; } if (this.skyRelic) { this.skyRelic.taken = false; this.skyRelic.group.visible = true; } if (this.sunkenRelic) { this.sunkenRelic.taken = false; this.sunkenRelic.group.visible = true; } for (const c of this.chests || []) { c.woke = false; c.opened = false; c.hold = 0; c.lidPivot.rotation.x = 0; c.guards = null; } }
+  resetRelics() { for (const r of this.relics) { r.taken = false; r.group.visible = true; } if (this.skyRelic) { this.skyRelic.taken = false; this.skyRelic.group.visible = true; } if (this.sunkenRelic) { this.sunkenRelic.taken = false; this.sunkenRelic.group.visible = true; } for (const sh of this.shells || []) { sh.taken = false; sh.mesh.visible = true; } for (const c of this.chests || []) { c.woke = false; c.opened = false; c.hold = 0; c.lidPivot.rotation.x = 0; c.guards = null; } }
 
   rawHeight(x, z) {
     const d = Math.hypot(x, z) / ISLAND_R;

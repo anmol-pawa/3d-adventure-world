@@ -17,6 +17,7 @@ export const ACHIEVEMENTS = [
   { id: 'dual', name: 'Two as One', desc: 'Wield dual blades.' },
   { id: 'chain10', name: 'Unbroken Chain', desc: 'Land 10 Skill Chains.' },
   { id: 'sky', name: 'Skyborne', desc: 'Glide up to a Sky Relic.' },
+  { id: 'shells', name: 'Beachcomber', desc: 'Hold 12 tide shells at once.' },
   { id: 'pearl', name: 'Pearl Diver', desc: 'Dive for the Sunken Relic in a Tidewrack lagoon.' },
   { id: 'mimic', name: 'Not a Chest', desc: 'Meet a Gilded Mimic.' },
   { id: 'koi', name: 'Lucky Line', desc: 'Catch an Ember Koi.' },
