@@ -7,5 +7,8 @@ updates:
     schedule: { interval: monthly }
     open-pull-requests-limit: 2
     cooldown: { default-days: 7 }
+    # Majors need a human; security updates still come through.
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
     groups:
       all: { patterns: ["*"], update-types: [minor, patch] }
