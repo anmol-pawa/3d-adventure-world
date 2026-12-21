@@ -1,0 +1,11 @@
+# One grouped PR per ecosystem a month. The cooldown skips brand-new releases,
+# where hijacked packages are usually caught; security fixes are not delayed by it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    cooldown: { default-days: 7 }
+    groups:
+      all: { patterns: ["*"], update-types: [minor, patch] }

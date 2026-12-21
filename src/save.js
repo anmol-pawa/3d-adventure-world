@@ -54,13 +54,21 @@ export function exportCode(i) {
   let bin = ''; bytes.forEach((b) => { bin += String.fromCharCode(b); });
   return 'EMBER1:' + btoa(bin);
 }
+// A pasted code can come from anyone, and slot values are drawn into the page as
+// HTML, so drop the characters that could turn a value into markup.
+function plain(v) {
+  if (typeof v === 'string') return v.replace(/[<>"`]/g, '');
+  if (Array.isArray(v)) return v.map(plain);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [plain(k), plain(x)]));
+  return v;
+}
 export function importCode(code) {
   const m = String(code).trim().match(/^EMBER1:([A-Za-z0-9+/=\s]+)$/);
   if (!m) return null;
   try {
     const bin = atob(m[1].replace(/\s/g, ''));
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
-    return d && d.v && d.floor ? d : null;
+    return d && d.v && d.floor ? plain(d) : null;
   } catch { return null; }
 }
 export function writeRaw(i, d) { const json = JSON.stringify(d); mirror('emberfall.slot.' + i, json); try { localStorage.setItem('emberfall.slot.' + i, json); return true; } catch { return false; } }
