@@ -16,7 +16,9 @@ export function makeQuest(game, n) {
     return { kind: 'fetch', title: 'A lost satchel', desc: 'A courier dropped their satchel somewhere on the island. Bring it back to the merchant.', x, z, need: 1, have: 0, reward };
   }
   const pool = ['husk', 'wisp', sp || 'shard', 'brute'];
-  const type = pool[(n + floor) % pool.length], need = type === 'brute' ? 3 : 6 + floor;
+  const type = pool[(n + floor) % pool.length];
+  // floor specials only come from the husk/wisp share of spawns, so cap their contracts (~24 appear per floor)
+  const need = type === 'brute' ? 3 : type === sp ? Math.min(6 + floor, 10) : 6 + floor;
   return { kind: 'hunt', type, title: `Cull the ${HUNT_NAMES[type]}`, desc: `Slay ${need} ${HUNT_NAMES[type]} and report back.`, need, have: 0, reward };
 }
 

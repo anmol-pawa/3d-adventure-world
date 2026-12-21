@@ -503,6 +503,9 @@ class Game {
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
 
+  // lifetime treasure tallies shown on the Records board
+  tally(k, n = 1) { const T = store.get('treasure', {}); T[k] = (T[k] || 0) + n; store.set('treasure', T); }
+
   // ---------- local leaderboards
   showBoards() {
     const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -515,6 +518,7 @@ class Game {
       <div class="board"><h3>Best score</h3><p class="big">${store.get('best', 0).toLocaleString()}</p></div>
       <div class="board"><h3>Daily Trial</h3>${list(daily.map(([d, v]) => `<li${d === today ? ' class="today"' : ''}><span>${d}${d === today ? ' · today' : ''}</span><b>${v.toLocaleString()}</b></li>`), 'No Daily Trials played yet.')}</div>
       <div class="board"><h3>Fastest floor clears</h3>${list(Object.entries(store.get('floorBest', {})).sort((a, b) => a[0] - b[0]).map(([f, t]) => `<li><span>Floor ${f} · ${themeFor(+f).name}</span><b>${mmss(t)}</b></li>`), 'Clear a floor to set a time.')}</div>
+      <div class="board"><h3>Treasures (all runs)</h3>${(() => { const T = store.get('treasure', {}); return `<ol class="plain">${[['Sky Relics', T.sky], ['Sunken Relics', T.sunken], ['Tide shells found', T.shells], ['Shells traded', T.traded]].map(([a, b]) => `<li><span>${a}</span><b>${b || 0}</b></li>`).join('')}</ol>`; })()}</div>
       <div class="board"><h3>Weekly Challenge</h3>${list(Object.entries(store.get('weekly', {})).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 8).map(([w, v]) => `<li><span>${w}</span><b>${v.toLocaleString()}</b></li>`), 'No Weekly Challenges played yet.')}</div>
       <div class="board"><h3>Boss Rush</h3>${list(rush.map((r) => `<li><span>${new Date(r.at).toLocaleDateString()}</span><b>${mmss(r.t)}</b></li>`), store.get('rushUnlocked', false) ? 'No clears yet.' : 'Clear Floor 5 to unlock Boss Rush.')}</div>
       <div class="board"><h3>Hall of the Fallen</h3>${list(fallen.map((f) => `<li><span>${esc(f.name)} · Lv ${f.level}</span><b>Floor ${f.floor}</b></li>`), 'No Iron Oath heroes have fallen.')}</div>`;
@@ -1470,7 +1474,7 @@ class Game {
       el.innerHTML = `<i>🐚</i><div><b>Shell trade (${have} held)</b><span>Four tide shells for a Rare-or-better blade.</span></div><button id="shell-trade" ${ok ? '' : 'disabled'}>4 🐚</button>`;
       el.querySelector('button').onclick = () => {
         if ((p.shells || 0) < 4 || p.inventory.length >= 12) return;
-        p.shells -= 4; const w = rollWeapon(Math.max(this.floor, 6), { minRarity: 1 });
+        p.shells -= 4; this.tally('traded', 4); const w = rollWeapon(Math.max(this.floor, 6), { minRarity: 1 });
         p.inventory.push(w); this.lootToast(w); this.audio.play('victory'); this.renderShop(); this.save('shop');
       };
       box.appendChild(el);
@@ -1810,7 +1814,7 @@ class Game {
         this.audio.play('victory'); this.shake(0.4);
         this.fx.emit(sr.x, sr.y, sr.z, { count: 160, color: 0xffd080, speed: 10, up: 4, size: 0.6, life: 1.4, gravity: 3 });
         this.banner('Sky Relic', 'Blade +10% · Vitality +20 · 300 gold', 2.6);
-        this.unlock('sky'); this.save('relic');
+        this.unlock('sky'); this.tally('sky'); this.save('relic');
       }
     }
     // held by a lurker: drowning damage, and it lets go on its own after a while
@@ -1834,6 +1838,7 @@ class Game {
         this.fx.emit(o.x, 0.3, o.z, { count: 24, color: 0xffb0c8, speed: 4, up: 3, size: 0.35, life: 0.7, gravity: 5 });
         this.banner('Tide Shell', `${p.shells} held · the merchant trades 4 for a rare blade`, 1.6);
         if (p.shells >= 12) this.unlock('shells');
+        this.tally('shells');
         this.save('shell');
       }
     }
@@ -1851,7 +1856,7 @@ class Game {
         this.audio.play('victory'); this.shake(0.3);
         this.fx.emit(sk.x, 0.2, sk.z, { count: 140, color: 0x80e8ff, speed: 8, up: 6, size: 0.5, life: 1.3, gravity: 4 });
         this.banner('Sunken Relic', 'Blade +5% · Vitality +30 · 250 gold', 2.6);
-        this.unlock('pearl'); this.save('relic');
+        this.unlock('pearl'); this.tally('sunken'); this.save('relic');
       }
     }
     // boss trigger

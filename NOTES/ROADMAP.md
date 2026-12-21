@@ -104,5 +104,7 @@
 - [x] Fix: Tidewrack hunting contract read "Cull the undefined" (lurker/guard missing from quest names)
 - [x] Situational prompts (grabbed, dive, fishing) now take priority over the tutorial hint line
 - [x] Settings: 'Reduce motion' also stops the underwater caustics animation
-- [ ] Lurker hunting contract: check enough Brine Lurkers spawn on a Tidewrack floor to finish 12
-- [ ] Records: count Sunken Relics and shells traded across all runs
+- [x] Lurker hunting contract: ~24 lurkers spawn per Tidewrack floor (Monte Carlo); floor-special contracts capped at 10 kills so a late accept can always finish
+- [x] Records: "Treasures (all runs)" board — Sky Relics, Sunken Relics, tide shells found, shells traded
+- [ ] Seren reacts to swimming/diving (banter lines) and follows the hero into lagoons
+- [ ] Floor 7+ (second cycle) theme variants: night-tinted palettes so floors 7-12 don't look identical to 1-6
