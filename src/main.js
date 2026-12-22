@@ -1856,7 +1856,7 @@ class Game {
         this.audio.play('victory'); this.shake(0.3);
         this.fx.emit(sk.x, 0.2, sk.z, { count: 140, color: 0x80e8ff, speed: 8, up: 6, size: 0.5, life: 1.3, gravity: 4 });
         this.banner('Sunken Relic', 'Blade +5% · Vitality +30 · 250 gold', 2.6);
-        this.unlock('pearl'); this.tally('sunken'); this.save('relic');
+        this.unlock('pearl'); this.tally('sunken'); this.ally.say('pearl', true); this.save('relic');
       }
     }
     // boss trigger

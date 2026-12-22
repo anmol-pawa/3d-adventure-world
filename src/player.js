@@ -249,7 +249,7 @@ export class Player {
     }
     if (this.diveT > 0) this.diveT = Math.max(0, this.diveT - dt);
     if (input.consume('jump')) {
-      if (this.swimming && !this.isAlly) {
+      if (this.swimming) {
         // in deep water, jump dives under for a moment instead
         if (!(this.diveT > 0)) {
           this.diveT = 1.6; game.audio.play('dash');

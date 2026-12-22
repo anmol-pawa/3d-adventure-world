@@ -106,5 +106,7 @@
 - [x] Settings: 'Reduce motion' also stops the underwater caustics animation
 - [x] Lurker hunting contract: ~24 lurkers spawn per Tidewrack floor (Monte Carlo); floor-special contracts capped at 10 kills so a late accept can always finish
 - [x] Records: "Treasures (all runs)" board — Sky Relics, Sunken Relics, tide shells found, shells traded
-- [ ] Seren reacts to swimming/diving (banter lines) and follows the hero into lagoons
-- [ ] Floor 7+ (second cycle) theme variants: night-tinted palettes so floors 7-12 don't look identical to 1-6
+- [x] Seren in the water: swim/dive/grab/pearl banter, dives when the hero dives, rushes a lurker that grabs the hero (fixed banter cooldown that muted her for the first seconds after page load)
+- [x] Later cycles get recoloured variants: Umbral (7-12), Gilded (13-18), Hollowed (19-24) — hue/saturation/light shifted palettes, ground, foliage, water
+- [ ] Cycle variants: per-cycle lore line on the floor intro card
+- [ ] Seren camp talks for floors 7+ (currently reuse the first-cycle lines)

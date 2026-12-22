@@ -55,4 +55,30 @@ export const THEMES = [
     pine: [0x3a4a50, 0x2a7a6a, 0x3a8a7a, 0x4a9a8a], round: [0x5a3a40, 0xff7a8a], grass: 0x60c0a8, water: 0x1a7a8a, motes: 0x90fff0,
   },
 ];
-export const themeFor = (floor) => THEMES[(floor - 1) % THEMES.length];
+// Later cycles (floors 7-12, 13-18, ...) revisit the same islands under a changed sky:
+// colours are hue-shifted and dimmed so a second visit is recognisable but not identical.
+const CYCLES = [null, { tag: 'Umbral', hue: 0.72, sat: 0.95, light: 0.82 }, { tag: 'Gilded', hue: 0.1, sat: 1.1, light: 1.0 }, { tag: 'Hollowed', hue: 0.5, sat: 0.6, light: 0.75 }];
+const shift = (hex, c) => {
+  let r = ((hex >> 16) & 255) / 255, g = ((hex >> 8) & 255) / 255, b = (hex & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, sl = 0; const l = (mx + mn) / 2;
+  if (mx !== mn) { const d = mx - mn; sl = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; }
+  h = (h + c.hue) % 1; sl = Math.min(1, sl * c.sat); const L = Math.min(1, l * c.light);
+  const q = L < 0.5 ? L * (1 + sl) : L + sl - L * sl, p = 2 * L - q;
+  const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return (Math.round(f(h + 1 / 3) * 255) << 16) | (Math.round(f(h) * 255) << 8) | Math.round(f(h - 1 / 3) * 255);
+};
+const cache = new Map();
+export const themeFor = (floor) => {
+  const base = THEMES[(floor - 1) % THEMES.length], cyc = Math.floor((floor - 1) / THEMES.length);
+  if (cyc === 0) return base;
+  const c = CYCLES[((cyc - 1) % (CYCLES.length - 1)) + 1], key = `${(floor - 1) % THEMES.length}:${c.tag}`;
+  if (cache.has(key)) return cache.get(key);
+  const sh = (v) => (typeof v === 'number' && v > 0xff ? shift(v, c) : v);
+  const mapObj = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, ['density', 'hemi', 'sun'].includes(k) ? v : sh(v)]));
+  const t = {
+    ...base, name: `${c.tag} ${base.name}`, cycle: c.tag,
+    palettes: base.palettes.map((pl) => ({ ...mapObj(pl), sun: pl.sun * (c.light < 0.9 ? 0.85 : 1) })),
+    sunColor: sh(base.sunColor), ground: mapObj(base.ground), pine: base.pine.map(sh), round: base.round.map(sh), grass: sh(base.grass), water: sh(base.water), motes: sh(base.motes),
+  };
+  cache.set(key, t); return t;
+};

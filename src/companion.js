@@ -22,6 +22,10 @@ const LINES = {
   selfLow: ['Cover me for a second!', 'I\u2019m hurt. Watch my back!'],
   back: ['Back in the fight.', 'Miss me?', 'That stung. My turn.'],
   switchHit: ['Switch!', 'Now!', 'Your opening!'],
+  swim: ['Race you to the far shore!', 'Cold! Okay. Okay, I\u2019m fine.', 'Keep your blade dry if you can.'],
+  dive: ['Deep breath!', 'I\u2019ll follow you down.', 'Something glitters down there.'],
+  grab: ['It\u2019s got you! Kick free, I\u2019m coming!', 'Let go of my partner!', 'Hit it! Mash it!'],
+  pearl: ['A pearl from the deep. The sea likes you.', 'You came up shining.'],
   gate: ['The gate\u2019s open. Onward and upward.', 'Another floor. I\u2019m right behind you.'],
 };
 
@@ -84,7 +88,7 @@ export class Companion {
   say(kind, force = false) {
     if (!this.active) return;
     const now = performance.now();
-    if (!force && now - (this.lastSay || 0) < 9000) return;
+    if (!force && now - (this.lastSay ?? -1e9) < 9000) return;
     const pool = LINES[kind]; if (!pool) return;
     this.lastSay = now;
     const el = document.getElementById('ally-say');
@@ -104,6 +108,14 @@ export class Companion {
       }
       return;
     }
+    // water: cheer the swim, follow the hero under, rush a lurker that grabs them
+    if (hero.swimming && !this.heroSwam && performance.now() - (this.swimSaidAt ?? -1e9) > 45000) { this.swimSaidAt = performance.now(); this.say('swim', true); }
+    this.heroSwam = hero.swimming;
+    const diveStart = hero.diveT > 0 && !(this.heroDiveT > 0);
+    this.heroDiveT = hero.diveT;
+    if (diveStart) { this.say('dive'); if (b.swimming) this.diveNext = true; }
+    if (hero.grabT > 0 && !this.grabSeen) { this.say('grab', true); this.target = hero.grabBy; this.thinkT = 1.5; }
+    this.grabSeen = hero.grabT > 0;
     if (b.hp < b.maxHp * 0.3) this.say('selfLow');
     if (hero.hp < hero.maxHp * 0.3 && !hero.dead) this.say('heroLow');
     // teleport back if left far behind (e.g. after a long run)
@@ -134,6 +146,7 @@ export class Companion {
       }
     }
     const inp = this.input; inp.clear();
+    if (this.diveNext) { this.diveNext = false; inp.pressed.add('jump'); }
     if (b.sitT > 0) { inp.move.x = 0; inp.move.y = 0; b.update(dt, inp, 0, g); return; } // resting by the fire
     let tx, tz, want;
     if (this.target && !this.target.dead) {
