@@ -108,5 +108,7 @@
 - [x] Records: "Treasures (all runs)" board — Sky Relics, Sunken Relics, tide shells found, shells traded
 - [x] Seren in the water: swim/dive/grab/pearl banter, dives when the hero dives, rushes a lurker that grabs the hero (fixed banter cooldown that muted her for the first seconds after page load)
 - [x] Later cycles get recoloured variants: Umbral (7-12), Gilded (13-18), Hollowed (19-24) — hue/saturation/light shifted palettes, ground, foliage, water
-- [ ] Cycle variants: per-cycle lore line on the floor intro card
-- [ ] Seren camp talks for floors 7+ (currently reuse the first-cycle lines)
+- [x] Cycle variants: per-cycle lore line on the floor intro card (also fixed the cycle number, which still assumed 5 themes)
+- [x] Seren camp talks for floors 7+: six new campfire conversations that look back on the first climb
+- [ ] Cycle 2+ boss names/titles (e.g. 'Umbral Warden') so rematches feel distinct
+- [ ] Bestiary: note which enemies grabbed/rooted/slowed you most (fun stats)

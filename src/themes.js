@@ -57,7 +57,10 @@ export const THEMES = [
 ];
 // Later cycles (floors 7-12, 13-18, ...) revisit the same islands under a changed sky:
 // colours are hue-shifted and dimmed so a second visit is recognisable but not identical.
-const CYCLES = [null, { tag: 'Umbral', hue: 0.72, sat: 0.95, light: 0.82 }, { tag: 'Gilded', hue: 0.1, sat: 1.1, light: 1.0 }, { tag: 'Hollowed', hue: 0.5, sat: 0.6, light: 0.75 }];
+const CYCLES = [null,
+  { tag: 'Umbral', hue: 0.72, sat: 0.95, light: 0.82, line: 'The same island, seen from the far side of the dark. The beacons you lit have gone out, and the Hollow have learned your name.' },
+  { tag: 'Gilded', hue: 0.1, sat: 1.1, light: 1.0, line: 'A warmer, stranger light has settled over the island, as if it were remembering its best day. The Hollow guard that memory jealously.' },
+  { tag: 'Hollowed', hue: 0.5, sat: 0.6, light: 0.75, line: 'The colour has drained out of the world. Only the beacons still remember what it looked like, and only you can remind them.' }];
 const shift = (hex, c) => {
   let r = ((hex >> 16) & 255) / 255, g = ((hex >> 8) & 255) / 255, b = (hex & 255) / 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, sl = 0; const l = (mx + mn) / 2;
@@ -76,7 +79,7 @@ export const themeFor = (floor) => {
   const sh = (v) => (typeof v === 'number' && v > 0xff ? shift(v, c) : v);
   const mapObj = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, ['density', 'hemi', 'sun'].includes(k) ? v : sh(v)]));
   const t = {
-    ...base, name: `${c.tag} ${base.name}`, cycle: c.tag,
+    ...base, name: `${c.tag} ${base.name}`, cycle: c.tag, cycleLine: c.line,
     palettes: base.palettes.map((pl) => ({ ...mapObj(pl), sun: pl.sun * (c.light < 0.9 ? 0.85 : 1) })),
     sunColor: sh(base.sunColor), ground: mapObj(base.ground), pine: base.pine.map(sh), round: base.round.map(sh), grass: sh(base.grass), water: sh(base.water), motes: sh(base.motes),
   };

@@ -29,6 +29,16 @@ const LINES = {
   gate: ['The gate\u2019s open. Onward and upward.', 'Another floor. I\u2019m right behind you.'],
 };
 
+// later cycles: the same islands revisited, so the talks look back on the first climb
+export const CAMP2 = [
+  [['Seren', 'This is where we first met. Or near enough. The fire looks different in this light.'], ['You', 'Everything does.'], ['Seren', 'Not you. You still sit too close to the flames.']],
+  [['Seren', 'Snow again. Last time I complained the whole way up.'], ['You', 'You still are.'], ['Seren', 'Tradition. Some things should stay the same when the world doesn\u2019t.']],
+  [['Seren', 'The forest stopped humming. I think it\u2019s listening to us now.'], ['You', 'What should we tell it?'], ['Seren', 'That we\u2019re only passing through. And that we\u2019ll light its beacons on the way.']],
+  [['Seren', 'I keep looking for the place I gave that blade away.'], ['You', 'Did you find it?'], ['Seren', 'No. But I think the person I gave it to made it up here too. That\u2019s enough.']],
+  [['Seren', 'I started counting the stars again. Got further this time.'], ['You', 'How far?'], ['Seren', 'Far enough to know I\u2019d still rather count floors. Same answer, partner.']],
+  [['Seren', 'The bells are quieter on this side of the dark.'], ['You', 'Maybe the city found a new keeper.'], ['Seren', 'Maybe it\u2019s us. Let\u2019s finish the climb and find out.']],
+];
+
 class AIInput {
   constructor() { this.move = { x: 0, y: 0 }; this.pressed = new Set(); }
   consume(a) { if (this.pressed.has(a)) { this.pressed.delete(a); return true; } return false; }

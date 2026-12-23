@@ -14,7 +14,7 @@ import { BESTIARY } from './bestiary.js';
 import { LORE } from './lore.js';
 import { SKILLS, SKILL_ORDER, unlockedSkills } from './skills.js';
 import { themeFor, THEMES } from './themes.js';
-import { Companion, ALLY_NAME, CAMP } from './companion.js';
+import { Companion, ALLY_NAME, CAMP, CAMP2 } from './companion.js';
 import { SHOP } from './shop.js';
 import { makeQuest, questLine } from './quests.js';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
@@ -308,7 +308,8 @@ class Game {
   briefing() {
     const t = this.world.theme, el = $('briefing');
     const ally = this.floor === 2 ? `<p class="ally-line"><b>${ALLY_NAME}:</b> "You looked lonely up there. I'll watch your back. Call it a switch when you need me."</p>` : '';
-    const cycle = this.floor > 5 ? `<em>Cycle ${Math.ceil(this.floor / 5)}: the Hollow grow stronger with every climb.</em>` : '';
+    const cyc = Math.floor((this.floor - 1) / THEMES.length) + 1;
+    const cycle = cyc > 1 ? `<em>Cycle ${cyc}${t.cycleLine ? ` · ${t.cycleLine}` : ': the Hollow grow stronger with every climb.'}</em>` : '';
     el.innerHTML = `<small>Floor ${this.floor}</small><b>${t.name}</b><p>${t.lore}</p>${ally}${cycle}<span>Relight the three beacons, then face the floor boss.</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
@@ -1570,7 +1571,7 @@ class Game {
     this.audio.play('heal');
     this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 50, color: 0xffb060, speed: 2, up: 3, size: 0.4, life: 1, gravity: -1, jitter: 1 });
     this.banner(this.world.nightTarget ? 'Night falls' : 'Dawn breaks', 'Rested: HP fully restored', 2.2);
-    const talk = CAMP[(this.floor - 1) % CAMP.length];
+    const idx = (this.floor - 1) % CAMP.length, talk = this.floor > CAMP.length ? CAMP2[idx] : CAMP[idx];
     this.ach.camps = this.ach.camps || {};
     if (talk && this.ally.active && !this.ally.body.dead && !this.ach.camps[this.floor]) { this.ach.camps[this.floor] = 1; this.campTalk(talk); }
     this.save('rest');
