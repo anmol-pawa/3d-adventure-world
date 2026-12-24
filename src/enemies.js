@@ -2,12 +2,19 @@ import * as THREE from 'three';
 import { damp, angleDamp, clamp } from './noise.js';
 import { mergeStatic } from './merge.js';
 import { BAL } from './balance.js';
+import { themeFor } from './themes.js';
 
 const NAMES = { husk: 'Hollow Husk', brute: 'Obsidian Brute', wisp: 'Gloom Wisp', shard: 'Shardling', guard: 'Bulwark Husk', lurker: 'Brine Lurker', rime: 'Rime Stalker', thorn: 'Thornling', imp: 'Cinder Imp', star: 'Star Wisp' };
 // floor specials reuse a base rig
 const MODEL = { lurker: 'shard', guard: 'husk', rime: 'husk', imp: 'husk', thorn: 'shard', star: 'wisp' };
 const BASE_LV = { lurker: 3, guard: 3, husk: 1, brute: 4, wisp: 2, shard: 2, warden: 6, rime: 3, thorn: 3, imp: 3, star: 3 };
 export const BOSS_NAMES = ['The Warden', 'Rimebound Sentinel', 'Thornmother', 'Cinder Tyrant', 'Astral Colossus', 'Drowned Leviathan'];
+// later cycles bring the guardians back under the floor's cycle tag: "The Umbral Warden", "Gilded Thornmother"
+export function bossName(floor, offset = 0) {
+  const base = BOSS_NAMES[(floor - 1 + offset) % BOSS_NAMES.length], tag = themeFor(floor).cycle;
+  if (!tag) return base;
+  return base.startsWith('The ') ? `The ${tag} ${base.slice(4)}` : `${tag} ${base}`;
+}
 export const EXP = { lurker: 32, guard: 34, husk: 20, brute: 60, wisp: 26, shard: 18, warden: 600, rime: 32, thorn: 30, imp: 28, star: 34 };
 
 export const TELE = { highContrast: false };
@@ -141,7 +148,7 @@ export class Enemy {
       this.signature = sp || null;
       if (sp) cfg.color = TYPES[sp].color;
     }
-    this.name = cfg.boss ? BOSS_NAMES[(floor - 1) % BOSS_NAMES.length] : NAMES[type];
+    this.name = cfg.boss ? bossName(floor) : NAMES[type];
     this.exp = Math.round(EXP[type] * BAL.enemyExp(floor) * (1 + tier * 0.25));
     this.cfg = cfg;
     this.hp = cfg.hp; this.maxHp = cfg.hp;
@@ -417,7 +424,7 @@ export class Enemy {
           g.hurtEntity(T, cfg.dmg, p, this.type === 'brute' ? 14 : 7, this);
           if (this.parried) { this.parried = false; break; }
           if (this.affix === 'vampiric') { this.hp = Math.min(this.maxHp, this.hp + cfg.dmg * 0.6); g.fx.emit(this.pos.x, this.pos.y + 1.5, this.pos.z, { count: 10, color: 0xff2040, speed: 2, up: 2, size: 0.4, life: 0.6, gravity: -1 }); }
-          if (cfg.onHit === 'slow' && T === g.player) g.applyStatus('slow', 2.5);
+          if (cfg.onHit === 'slow' && T === g.player) g.applyStatus('slow', 2.5, this.type);
         }
         break;
       }
@@ -469,7 +476,7 @@ export class Enemy {
           for (const E of g.combatants()) {
             const dx = E.pos.x - p.x, dz = E.pos.z - p.z, d = Math.hypot(dx, dz);
             const dot = (dx * f.x + dz * f.z) / (d || 1);
-            if (d < 11 && dot > Math.cos(0.6)) { g.hurtEntity(E, cfg.dmg, p, 10); if (E === g.player) g.applyStatus('slow', 3); }
+            if (d < 11 && dot > Math.cos(0.6)) { g.hurtEntity(E, cfg.dmg, p, 10); if (E === g.player) g.applyStatus('slow', 3, this.type); }
           }
         } else if (this.signature === 'thorn') {
           // Bramble Chase: a chain of root spikes that follows the target
@@ -479,7 +486,7 @@ export class Enemy {
               if (this.dead || g.state !== 'playing') return;
               const tp = (this.target || g.player).pos, y = g.world.height(tp.x, tp.z);
               g.spawnSpikes(tp.x, y, tp.z, cfg.color);
-              for (const E of g.combatants()) if (Math.hypot(E.pos.x - tp.x, E.pos.z - tp.z) < 1.8) { g.hurtEntity(E, Math.round(cfg.dmg * 0.6), tp, 3); if (E === g.player) g.applyStatus('root', 0.7); }
+              for (const E of g.combatants()) if (Math.hypot(E.pos.x - tp.x, E.pos.z - tp.z) < 1.8) { g.hurtEntity(E, Math.round(cfg.dmg * 0.6), tp, 3); if (E === g.player) g.applyStatus('root', 0.7, this.type); }
             }, 450 + i * 520);
           }
         } else if (this.signature === 'imp') {
@@ -518,7 +525,7 @@ export class Enemy {
           if (this.type === 'lurker' && T === g.player && T.swimming && !(T.grabT > 0) && Math.hypot(T.pos.x - sp.x, T.pos.z - sp.z) < 2.3 + T.radius) { g.grabPlayer(this); continue; }
           if (Math.hypot(T.pos.x - sp.x, T.pos.z - sp.z) < 2.3 + T.radius && T.pos.y - y < 1) {
             g.hurtEntity(T, cfg.dmg, sp, 4);
-            if (T === g.player) g.applyStatus('root', 1.1);
+            if (T === g.player) g.applyStatus('root', 1.1, this.type);
           }
         }
         break;

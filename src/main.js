@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 import { World, ISLAND_R } from './world.js';
 import { Player } from './player.js';
-import { Enemy, TELE, BOSS_NAMES } from './enemies.js';
+import { Enemy, TELE, bossName } from './enemies.js';
 import { Particles, Shockwaves, DamageNumbers, Nameplates } from './fx.js';
 import { hydrateFromNative, SLOT_COUNT, readSlot, writeSlot, deleteSlot, lastSlot, setLastSlot, fmtTime, fmtAgo, exportCode, importCode, writeRaw, writeThumb, readThumb, deleteThumb } from './save.js';
 import { ACHIEVEMENTS } from './achievements.js';
@@ -500,9 +500,13 @@ class Game {
     this.player.invuln = Math.max(this.player.invuln, 3);
     const titles = ['Warden of the First Flame', 'Keeper of the Frozen Stair', 'Mother of the Overgrowth', 'Tyrant of the Caldera', 'Colossus of the Fallen Stars', 'Leviathan of the Drowned Bells'];
     const el = $('bosscard');
-    el.innerHTML = `<small>Floor ${this.floor} Guardian</small><b>${b.name}</b><span>${titles[(this.floor - 1) % titles.length]}</span>`;
+    const cyc = this.world.theme.cycle, title = titles[(this.floor - 1) % titles.length] + (cyc ? ', returned from the dark' : '');
+    el.innerHTML = `<small>Floor ${this.floor} Guardian</small><b>${b.name}</b><span>${title}</span>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
   }
+
+  // per-save tally of which Hollow slowed / rooted / grabbed the hero (shown in the bestiary)
+  afflict(type, kind) { const A = (this.ach.afflict = this.ach.afflict || {}); const e = (A[type] = A[type] || {}); e[kind] = (e[kind] || 0) + 1; }
 
   // lifetime treasure tallies shown on the Records board
   tally(k, n = 1) { const T = store.get('treasure', {}); T[k] = (T[k] || 0) + n; store.set('treasure', T); }
@@ -1034,6 +1038,7 @@ class Game {
   // a Brine Lurker has the hero: rooted, slowly hurt, mash attack to escape
   grabPlayer(enemy) {
     const p = this.player;
+    this.afflict(enemy.type, 'grab');
     p.grabT = 2.4; p.grabBy = enemy; p.grabTick = 0;
     this.hurtPlayer(enemy.cfg?.dmg ? Math.round(enemy.cfg.dmg * 0.5) : 8, enemy.pos, 0);
     this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2.6, p.pos.z), 'GRABBED', 'parry');
@@ -1051,8 +1056,9 @@ class Game {
     }
   }
 
-  applyStatus(kind, t) {
+  applyStatus(kind, t, src = null) {
     const p = this.player;
+    if (src) this.afflict(src, kind);
     if (kind === 'slow') p.slowT = Math.max(p.slowT || 0, t);
     if (kind === 'root') p.rootT = Math.max(p.rootT || 0, t);
     this.dmg.spawn(new THREE.Vector3(p.pos.x, p.pos.y + 2.6, p.pos.z), kind === 'slow' ? 'SLOWED' : 'ROOTED', 'parry');
@@ -1670,7 +1676,8 @@ class Game {
       <h3 class="rec-h">Lore · ${Object.keys(this.ach.lore || {}).length} / ${LORE.length * 2} tablets</h3>
       <div class="beasts">${LORE.map((pair, ti) => pair.map((txt, j) => (this.ach.lore || {})[`${ti}:${j}`] ? `<div class="beast"><span>${txt}</span></div>` : '<div class="beast unknown"><b>???</b><span>An unread tablet.</span></div>').join('')).join('')}</div>
       <h3 class="rec-h">Bestiary</h3>
-      <div class="beasts">${BESTIARY.map((b) => { const n = (this.ach.slain || {})[b.type] || 0; return n ? `<div class="beast"><b>${b.name}</b><small>${n} slain</small><span>${b.lore}</span><em>${b.tip}</em></div>` : '<div class="beast unknown"><b>???</b><span>Not yet encountered.</span></div>'; }).join('')}</div>
+      <div class="beasts">${BESTIARY.map((b) => { const n = (this.ach.slain || {})[b.type] || 0; const af = (this.ach.afflict || {})[b.type] || {}, fx = [['slow', 'slowed'], ['root', 'rooted'], ['grab', 'grabbed']].filter(([k]) => af[k]).map(([k, w]) => `${w} you ${af[k]}×`).join(' · ');
+        return n ? `<div class="beast"><b>${b.name}</b><small>${n} slain${fx ? ` · ${fx}` : ''}</small><span>${b.lore}</span><em>${b.tip}</em></div>` : '<div class="beast unknown"><b>???</b><span>Not yet encountered.</span></div>'; }).join('')}</div>
       <h3 class="rec-h">Achievements</h3>
       <div class="achlist">${ACHIEVEMENTS.map((a) => `<div class="ach ${got[a.id] ? 'got' : ''}"><i>${got[a.id] ? '★' : '☆'}</i><div><b>${a.name}</b><span>${a.desc}</span></div></div>`).join('')}</div>`;
   }
@@ -1869,7 +1876,7 @@ class Game {
       if (this.floor >= 6) {
         // second cycle: two guardians share the arena, each a bit frailer
         this.twin = this.spawnEnemy('warden', 7, -6, { tier: 0 });
-        this.twin.name = BOSS_NAMES[this.floor % BOSS_NAMES.length];
+        this.twin.name = bossName(this.floor, 1);
         for (const b of [this.boss, this.twin]) b.hp = b.maxHp = Math.round(b.maxHp * 0.65);
         this.twin.cd = 2.5; // stagger their first attacks
       }

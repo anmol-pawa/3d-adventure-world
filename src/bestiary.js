@@ -10,5 +10,5 @@ export const BESTIARY = [
   { type: 'thorn', name: 'Thornling', lore: 'Roots that learned to walk underground.', tip: 'Step off the glowing circle before the spikes erupt.' },
   { type: 'imp', name: 'Cinder Imp', lore: 'A spark that never landed.', tip: 'Avoid the burning trail it leaves behind.' },
   { type: 'star', name: 'Star Wisp', lore: 'A fallen star that refuses to go out.', tip: 'It blinks away when cornered. Lock on to track it.' },
-  { type: 'warden', name: 'Floor Bosses', lore: 'Each floor keeps a guardian. The Warden, the Rimebound Sentinel, the Thornmother, the Cinder Tyrant and the Astral Colossus.', tip: 'Jump the shockwave rings. Each has a signature attack.' },
+  { type: 'warden', name: 'Floor Bosses', lore: 'Each floor keeps a guardian: the Warden, the Rimebound Sentinel, the Thornmother, the Cinder Tyrant, the Astral Colossus and the Drowned Leviathan. Climb past the sixth and they return, changed.', tip: 'Jump the shockwave rings. Each has a signature attack.' },
 ];
