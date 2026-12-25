@@ -206,7 +206,7 @@ class Game {
     }
     applyBtns();
     const syncSeason = () => { $('opt-season').textContent = store.get('seasonal', true) ? 'On (December)' : 'Off'; };
-    tap($('opt-season'), () => { store.set('seasonal', !store.get('seasonal', true)); syncSeason(); this.festive = store.get('seasonal', true) && new Date().getMonth() === 11; if (this.world.festive !== this.festive && this.floor === 1) this.banner('Seasonal decorations', 'Applies the next time Floor 1 loads', 2); });
+    tap($('opt-season'), () => { store.set('seasonal', !store.get('seasonal', true)); syncSeason(); this.festive = store.get('seasonal', true) && new Date().getMonth() === 11; if (this.world.festive !== this.festive && (this.floor - 1) % THEMES.length === 0) this.banner('Seasonal decorations', 'Applies the next time Emberfall Isle loads', 2); });
     syncSeason();
     const syncWhirl = () => { $('opt-whirl').textContent = this.settings.whirl ? 'On' : 'Off'; };
     tap($('opt-whirl'), () => { this.settings.whirl = !this.settings.whirl; store.set('whirl', this.settings.whirl); syncWhirl(); });

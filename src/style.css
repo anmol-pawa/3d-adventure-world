@@ -343,7 +343,7 @@ body.calm #btn-nova.ready, body.calm .pill-btn, body.calm #waypoint i { animatio
 .gear-hint { font-size: 11px; opacity: .7; margin: 0; }
 
 /* ---- photo mode ---- */
-body.photo #hud, body.photo #buttons, body.photo #dmg-layer, body.photo #joy-base, body.photo #joy-knob { opacity: 0 !important; pointer-events: none !important; }
+body.photo #hud, body.photo #buttons, body.photo #dmg-layer, body.photo #joy-base, body.photo #joy-knob, body.photo #underwater { opacity: 0 !important; pointer-events: none !important; }
 body.photo #vignette { box-shadow: inset 0 0 160px 40px rgba(10,0,30,.45); }
 #photo-bar { position: fixed; left: 50%; bottom: calc(14px + var(--sab)); transform: translateX(-50%); z-index: 12; display: flex; gap: 12px; align-items: center; padding: 8px 10px 8px 16px; border-radius: 999px; background: rgba(16,10,32,.7); border: 1px solid rgba(255,255,255,.15); font-size: 12px; transition: opacity .6s; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); max-width: calc(100vw - 32px); }
 #photo-bar.dim { opacity: .25; }

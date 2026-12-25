@@ -6,7 +6,7 @@ import { makeOccluder, makeWindy, occluderUniforms } from './occlusion.js';
 export const WORLD_SIZE = 340;
 export const ISLAND_R = 150;
 
-import { themeFor } from './themes.js';
+import { themeFor, THEMES } from './themes.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
 
 // Beacon sites on a ring around the central altar; rotated per floor
@@ -27,7 +27,8 @@ export class World {
     this.theme = themeFor(floor);
     // December on Emberfall Isle: snow and plaza lanterns
     this.festiveWanted = !!festive;
-    this.festive = festive && this.theme.name === 'Emberfall Isle';
+    // December decorations dress Emberfall Isle on every cycle (floors 1, 7, 13, ...)
+    this.festive = festive && (floor - 1) % THEMES.length === 0;
     if (this.festive) this.theme = { ...this.theme, weather: 'snow' };
     this.root = new THREE.Group(); scene.add(this.root);
     this.noise = createNoise2D(seed);

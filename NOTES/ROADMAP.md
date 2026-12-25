@@ -112,5 +112,6 @@
 - [x] Seren camp talks for floors 7+: six new campfire conversations that look back on the first climb
 - [x] Cycle 2+ boss names/titles: 'The Umbral Warden', 'Gilded Thornmother'…, title card adds 'returned from the dark' (twins too)
 - [x] Bestiary shows how often each Hollow slowed, rooted or grabbed you (saved per slot); boss entry now lists all six guardians
-- [ ] Holiday touch: festive snow + lantern garlands on Emberfall Isle already exist for December — check they still trigger on cycle variants (only first-cycle Emberfall today)
-- [ ] Photo mode: hide the underwater overlay and hint line while taking shots
+- [x] December snow + lanterns now dress Emberfall Isle on every cycle (floors 1, 7, 13…), not just floor 1
+- [x] Photo mode hides the underwater overlay (hints and Seren's lines were already hidden with the HUD)
+- [ ] Festive fireworks at night on Emberfall Isle (tried Dec 25: bursts weren't visible from the default camera in headless tests — needs a sky-facing placement or a dedicated sprite layer)
