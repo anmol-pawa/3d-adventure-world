@@ -22,6 +22,8 @@ const LINES = {
   selfLow: ['Cover me for a second!', 'I\u2019m hurt. Watch my back!'],
   back: ['Back in the fight.', 'Miss me?', 'That stung. My turn.'],
   switchHit: ['Switch!', 'Now!', 'Your opening!'],
+  lowhp: ['You\u2019re bleeding light. Drink something!', 'Fall back, I\u2019ll hold them!', 'Potion. Now. Please.'],
+  lowhpDry: ['Out of potions? Stay behind me.', 'Breathe. Rest at the campfire when you can.'],
   swim: ['Race you to the far shore!', 'Cold! Okay. Okay, I\u2019m fine.', 'Keep your blade dry if you can.'],
   dive: ['Deep breath!', 'I\u2019ll follow you down.', 'Something glitters down there.'],
   grab: ['It\u2019s got you! Kick free, I\u2019m coming!', 'Let go of my partner!', 'Hit it! Mash it!'],
@@ -118,6 +120,10 @@ export class Companion {
       }
       return;
     }
+    // worry about the hero when they're close to falling (once per dip below a quarter HP, at most every 40 s)
+    const low = !hero.dead && hero.hp < hero.maxHp * 0.25;
+    if (low && !this.heroLow && performance.now() - (this.lowSaidAt ?? -1e9) > 40000) { this.lowSaidAt = performance.now(); this.say(hero.potions > 0 ? 'lowhp' : 'lowhpDry', true); }
+    this.heroLow = low;
     // water: cheer the swim, follow the hero under, rush a lurker that grabs them
     if (hero.swimming && !this.heroSwam && performance.now() - (this.swimSaidAt ?? -1e9) > 45000) { this.swimSaidAt = performance.now(); this.say('swim', true); }
     this.heroSwam = hero.swimming;

@@ -177,6 +177,12 @@ class Game {
     tap($('opt-quality'), () => { this.quality = this.quality === 'high' ? 'battery' : 'high'; store.set('quality', this.quality); this.resize(); });
     tap($('opt-sound'), () => { const m = !store.get('muted', false); store.set('muted', m); this.audio.setMuted(m); $('opt-sound').textContent = m ? 'Off' : 'On'; });
     $('opt-sound').textContent = store.get('muted', false) ? 'Off' : 'On';
+    const musV = $('opt-musvol'), sfxV = $('opt-sfxvol');
+    musV.value = store.get('musVol', 1); sfxV.value = store.get('sfxVol', 1);
+    const syncVol = () => { store.set('musVol', parseFloat(musV.value)); store.set('sfxVol', parseFloat(sfxV.value)); this.audio.setVolumes(parseFloat(musV.value), parseFloat(sfxV.value)); };
+    this.audio.setVolumes(parseFloat(musV.value), parseFloat(sfxV.value));
+    musV.addEventListener('input', syncVol);
+    sfxV.addEventListener('input', () => { syncVol(); this.audio.play('ui'); });
     const sens = $('opt-sens'); sens.value = this.settings.sens;
     sens.addEventListener('input', () => { this.settings.sens = parseFloat(sens.value); store.set('sens', this.settings.sens); });
     const syncToggles = () => {

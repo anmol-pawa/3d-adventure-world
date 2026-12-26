@@ -1,6 +1,6 @@
 // Fully synthesized audio (no asset files): SFX + generative ambient score.
 export class Audio {
-  constructor() { this.ctx = null; this.enabled = true; this.combat = 0; this.mood = 0; }
+  constructor() { this.ctx = null; this.enabled = true; this.combat = 0; this.mood = 0; this.musVol = 1; this.sfxVol = 1; }
 
   // Floor moods: chord progression, pad brightness and sparkle octave per themed floor
   static MOODS = [
@@ -24,8 +24,8 @@ export class Audio {
     // muffle filter (fully open normally; closes while the hero is underwater)
     this.muffle = c.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000;
     this.master.connect(this.muffle); this.muffle.connect(this.comp); this.comp.connect(c.destination);
-    this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
-    this.music = c.createGain(); this.music.gain.value = 0.32; this.music.connect(this.master);
+    this.sfx = c.createGain(); this.sfx.gain.value = 0.9 * this.sfxVol; this.sfx.connect(this.master);
+    this.music = c.createGain(); this.music.gain.value = 0.32 * this.musVol; this.music.connect(this.master);
     // shared noise buffer
     const len = c.sampleRate * 1.5;
     this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
@@ -40,6 +40,12 @@ export class Audio {
   }
 
   setMuffle(k) { if (this.muffle) this.muffle.frequency.setTargetAtTime(20000 * Math.pow(500 / 20000, k), this.ctx.currentTime, 0.08); }
+  // 0..1 sliders from Settings; kept so they apply when the context is created later
+  setVolumes(mus, sfx) {
+    this.musVol = mus; this.sfxVol = sfx;
+    if (this.music) this.music.gain.value = 0.32 * mus;
+    if (this.sfx) this.sfx.gain.value = 0.9 * sfx;
+  }
   setMuted(m) { if (this.master) this.master.gain.value = m ? 0 : 0.8; }
 
   _env(g, t, a, peak, dec) {
