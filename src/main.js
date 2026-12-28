@@ -37,6 +37,13 @@ const store = {
   },
 };
 
+const CAPES = [
+  { id: 'ember', name: 'Ember', color: 0xc8402a, floor: 1 },
+  { id: 'umbral', name: 'Umbral', color: 0x6a3ab8, floor: 7 },
+  { id: 'gilded', name: 'Gilded', color: 0xd8a030, floor: 13 },
+  { id: 'hollowed', name: 'Hollowed', color: 0xb8c4cc, floor: 19 },
+];
+
 class Game {
   constructor() {
     this.canvas = $('game');
@@ -324,6 +331,7 @@ class Game {
 
   // ---------- floors, save slots, title flow
   rebuildWorld(seed = null) {
+    if (!this.daily && !this.rush && this.floor > store.get('deepest', 1)) store.set('deepest', this.floor);
     this.world.dispose();
     this.world = new World(this.scene, this.floor, seed, this.festive);
     this.setupMinimap();
@@ -336,7 +344,7 @@ class Game {
       name: p.name, floor: this.floor, level: p.level, exp: p.exp, hp: Math.ceil(p.hp), maxHp: p.maxHp, ember: p.ember,
       stats: { damageMul: p.damageMul, speedMul: p.speedMul, dashCdMul: p.dashCdMul, emberMul: p.emberMul, lifesteal: p.lifesteal, revive: p.revive, flameWave: p.flameWave, armor: p.armor, ignite: p.ignite },
       gold: p.gold, potions: p.potions, upgrades: p.upgrades, fish: p.fish, shells: p.shells || 0, mealT: Math.round(p.mealT || 0),
-      boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
+      capeDye: p.capeDye || 'ember', boons: p.boons, skillSlots: p.skillSlots, mastery: p.mastery, weapon: p.weapon, inventory: p.inventory,
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw,
       beacons: this.world.beacons.map((b) => b.lit), relics: this.world.relics.map((r) => r.taken),
       cleared: !!this.cleared, allyMastery: this.ally.body.mastery, night: this.world.nightTarget || 0, skyRelic: !!this.world.skyRelic?.taken, sunkenRelic: !!this.world.sunkenRelic?.taken, shellsTaken: (this.world.shells || []).map((o) => o.taken), chests: this.world.chests.map((c) => c.opened), ach: this.ach, allyWeapon: this.ally.weapon || null, iron: !!this.iron, quest: this.quest, questsDone: this.questsDone,
@@ -350,7 +358,7 @@ class Game {
     p.maxHp = d.maxHp || 100; p.hp = Math.max(1, Math.min(p.maxHp, d.hp || p.maxHp)); p.ember = d.ember || 0;
     Object.assign(p, d.stats || {});
     p.boons = d.boons || []; p.skillSlots = d.skillSlots || ['sweep', null];
-    p.gold = d.gold || 0; p.potions = d.potions ?? 1; p.upgrades = d.upgrades || {}; p.fish = d.fish || 0; p.shells = d.shells || 0; p.mealT = d.mealT || 0;
+    p.capeDye = CAPES.some((c) => c.id === d.capeDye) ? d.capeDye : 'ember'; this.applyCape(); p.gold = d.gold || 0; p.potions = d.potions ?? 1; p.upgrades = d.upgrades || {}; p.fish = d.fish || 0; p.shells = d.shells || 0; p.mealT = d.mealT || 0;
     p.mastery = d.mastery || {}; p.inventory = d.inventory || []; p.equip(d.weapon || { ...STARTER });
     (d.beacons || []).forEach((lit, i) => { if (lit && this.world.beacons[i]) this.world.lightBeacon(i); });
     this.world.restore = this.world.restoreTarget; this.world.applyPalette(this.world.restore);
@@ -544,7 +552,7 @@ class Game {
     const p = this.player;
     p.name = 'Challenger';
     for (let i = 1; i < 25; i++) { p.level++; p.maxHp += 8; p.damageMul += 0.04; }
-    p.hp = p.maxHp; p.potions = 3; p.skillSlots = ['cascade', 'lance'];
+    p.hp = p.maxHp; p.potions = 3; p.capeDye = 'ember'; this.applyCape(); p.skillSlots = ['cascade', 'lance'];
     p.equip(rollWeapon(5, { rarity: 3 }));
     this.runTime = 0;
     this.startRushRound();
@@ -671,6 +679,7 @@ class Game {
       <div class="board"><h3>How it works</h3>${tips.map(([a, b]) => `<p class="tip"><b>${a}.</b> ${b}</p>`).join('')}</div></div>`;
   }
 
+  applyCape() { const p = this.player, c = CAPES.find((x) => x.id === p.capeDye) || CAPES[0]; if (p.cape) p.cape.material.color.setHex(c.color); }
   renderEquipment() {
     const p = this.player, el = $('tab-gear');
     const card = (w, equipped) => {
@@ -686,6 +695,10 @@ class Game {
     const allyM = this.ally.active ? `<p class="empty-note">Seren's skills (grow with SWITCH hits): ${am.skillSlots.filter(Boolean).map((id) => `${SKILLS[id].name} <span style="color:#ffd27a">${stars(id)}</span>`).join(' · ')}</p>` : '';
     const allyW = allyM + (this.ally.active ? `<p class="empty-note">Seren wields <b style="color:${rarityOf(this.ally.body.weapon).css}">${esc(this.ally.body.weapon.name)}</b> (ATK +${this.ally.body.weapon.atk}%)</p>` : '');
     el.innerHTML = card(p.weapon, true) + allyW + (p.inventory.length ? `<div class="gear-list">${p.inventory.map((w) => card(w, false)).join('')}</div>` : '<p class="empty-note">No spare weapons yet. Hollow sometimes drop blades, and floor bosses always do.</p>') + `<p class="empty-note">Bag ${p.inventory.length} / 12</p><p class="gear-hint">Sword: balanced · Rapier: fast thrusts, +10% crit · Greatsword: slow, wide, heavy hits · Dual Blades: fast and wide, unlock Twin Tempest</p>`;
+    // cape dyes: unlocked account-wide by the deepest floor ever reached
+    const deep = Math.max(store.get('deepest', 1), this.floor);
+    el.insertAdjacentHTML('beforeend', `<h3 class="rec-h">Cape dyes</h3><div class="capes">${CAPES.map((c) => { const ok = deep >= c.floor; return `<button class="cape-dye ${p.capeDye === c.id || (!p.capeDye && c.id === 'ember') ? 'on' : ''}" data-cape="${c.id}" ${ok ? '' : 'disabled'} style="--cc:#${c.color.toString(16).padStart(6, '0')}"><i></i>${ok ? c.name : `Floor ${c.floor}`}</button>`; }).join('')}</div>`);
+    el.querySelectorAll('.cape-dye:not([disabled])').forEach((b) => { b.onclick = () => { p.capeDye = b.dataset.cape; this.applyCape(); this.audio.play('ui'); this.save('cape'); this.renderEquipment(); }; });
     el.querySelectorAll('.gear[data-uid]').forEach((g) => {
       const w = p.inventory.find((x) => x.uid === g.dataset.uid); if (!w) return;
       g.querySelector('[data-a=eq]').onclick = () => { p.inventory = p.inventory.filter((x) => x !== w); if (p.weapon.uid !== 'starter') p.inventory.push(p.weapon); p.equip(w); this.audio.play('ui'); this.renderEquipment(); this.syncSkillButtons();
@@ -1583,6 +1596,15 @@ class Game {
     this.audio.play('heal');
     this.fx.emit(p.pos.x, p.pos.y + 1, p.pos.z, { count: 50, color: 0xffb060, speed: 2, up: 3, size: 0.4, life: 1, gravity: -1, jitter: 1 });
     this.banner(this.world.nightTarget ? 'Night falls' : 'Dawn breaks', 'Rested: HP fully restored', 2.2);
+    // New Year's Day: the first rest of the year rewards every player once (local date, not per slot)
+    const now = new Date(), nyKey = 'firstLight' + now.getFullYear();
+    if (now.getMonth() === 0 && now.getDate() === 1 && !store.get(nyKey, false) && !this.daily && !this.rush) {
+      store.set(nyKey, true);
+      const bonus = 200 + this.floor * 50; p.gold += bonus;
+      setTimeout(() => this.banner('First Light', `A new year dawns over the archipelago · +${bonus} gold`, 3), 2400);
+      this.fx.emit(p.pos.x, p.pos.y + 2, p.pos.z, { count: 80, color: 0xffe0a0, speed: 4, up: 5, size: 0.5, life: 1.6, gravity: -0.5, jitter: 1.2 });
+      if (this.ally.active && !this.ally.body.dead) this.ally.say('newyear', true);
+    }
     const idx = (this.floor - 1) % CAMP.length, talk = this.floor > CAMP.length ? CAMP2[idx] : CAMP[idx];
     this.ach.camps = this.ach.camps || {};
     if (talk && this.ally.active && !this.ally.body.dead && !this.ach.camps[this.floor]) { this.ach.camps[this.floor] = 1; this.campTalk(talk); }

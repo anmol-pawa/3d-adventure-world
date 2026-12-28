@@ -116,6 +116,9 @@
 - [x] Photo mode hides the underwater overlay (hints and Seren's lines were already hidden with the HUD)
 - [ ] Festive fireworks at night on Emberfall Isle (tried Dec 25: bursts weren't visible from the default camera in headless tests — needs a sky-facing placement or a dedicated sprite layer)
 - [x] Separate Music and Effects volume sliders in Settings (saved; apply even before audio starts)
-- [ ] New Year: a one-off 'First Light' banner + bonus gold on the first rest of January 1st
-- [ ] Records: per-floor best clear times table (floors 1-12)
+- [x] New Year: 'First Light' banner, bonus gold (200 + 50/floor) and a Seren line on the first rest of January 1st (once per year)
+- [x] Records: per-floor best clear times (already existed as 'Fastest floor clears')
 - [x] Seren warns when the hero drops below 25% HP (different line when out of potions; 40 s cooldown)
+- [x] Cape dyes in Equipment: Ember, Umbral (reach floor 7), Gilded (13), Hollowed (19); unlocks are account-wide, choice saved per slot
+- [ ] Seren cape matches the hero's dye when she's carrying your gift blade (small bond touch)
+- [ ] Records: 'Deepest floor reached' line using the new account-wide counter

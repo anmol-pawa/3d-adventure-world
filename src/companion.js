@@ -22,6 +22,7 @@ const LINES = {
   selfLow: ['Cover me for a second!', 'I\u2019m hurt. Watch my back!'],
   back: ['Back in the fight.', 'Miss me?', 'That stung. My turn.'],
   switchHit: ['Switch!', 'Now!', 'Your opening!'],
+  newyear: ['Happy new year, partner. Same climb, new count.', 'A whole year of floors. Let\u2019s make this one higher.'],
   lowhp: ['You\u2019re bleeding light. Drink something!', 'Fall back, I\u2019ll hold them!', 'Potion. Now. Please.'],
   lowhpDry: ['Out of potions? Stay behind me.', 'Breathe. Rest at the campfire when you can.'],
   swim: ['Race you to the far shore!', 'Cold! Okay. Okay, I\u2019m fine.', 'Keep your blade dry if you can.'],

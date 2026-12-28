@@ -453,3 +453,9 @@ body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important
 #btn-attack::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; opacity: 0; pointer-events: none;
   background: conic-gradient(#ffd070 calc(var(--ch, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); transition: opacity .1s; }
 #btn-attack.charging::before { opacity: 1; filter: drop-shadow(0 0 6px #ffa040); }
+.capes { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+.cape-dye { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 13px; }
+.cape-dye i { width: 14px; height: 14px; border-radius: 50%; background: var(--cc); box-shadow: 0 0 0 2px rgba(0,0,0,.3); }
+.cape-dye.on { border-color: var(--cc); background: color-mix(in srgb, var(--cc) 25%, transparent); }
+.cape-dye[disabled] { opacity: .45; }
+.cape-dye[disabled] i { filter: grayscale(1); }
