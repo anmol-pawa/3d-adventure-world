@@ -381,6 +381,7 @@ class Game {
     this.ally.weapon = d.allyWeapon || null;
     this.ally.body.mastery = d.allyMastery || {};
     if (this.ally.weapon) this.ally.body.equip(this.ally.weapon);
+    this.applyCape();
     this.quest = d.quest || null; this.questsDone = d.questsDone || 0;
     if (this.quest) this.placeSatchel();
     if (d.cleared) this.openGate(false);
@@ -404,7 +405,7 @@ class Game {
 
   newGame(slot, name, iron = false) {
     this.ally.body.mastery = {};
-    this.ally.weapon = null; this.ally.body.equip({ uid: 'ally', name: 'Tidesong', rarity: 'rare', atk: 0, crit: 5, cdr: 0, color: 0x50e0ff });
+    this.ally.weapon = null; this.ally.body.equip({ uid: 'ally', name: 'Tidesong', rarity: 'rare', atk: 0, crit: 5, cdr: 0, color: 0x50e0ff }); this.applyCape();
     this.slot = slot; this.floor = 1; this.daily = null; this.rush = null;
     this.resetRun();
     this.iron = !!iron;
@@ -534,7 +535,7 @@ class Game {
     const today = this.dailyInfo().key;
     const list = (rows, empty) => rows.length ? `<ol>${rows.join('')}</ol>` : `<p class="empty-note">${empty}</p>`;
     $('boards-body').innerHTML = `
-      <div class="board"><h3>Best score</h3><p class="big">${store.get('best', 0).toLocaleString()}</p></div>
+      <div class="board"><h3>Best score</h3><p class="big">${store.get('best', 0).toLocaleString()}</p><p class="empty-note">Deepest floor reached: ${store.get('deepest', 1)} · ${themeFor(store.get('deepest', 1)).name}</p></div>
       <div class="board"><h3>Daily Trial</h3>${list(daily.map(([d, v]) => `<li${d === today ? ' class="today"' : ''}><span>${d}${d === today ? ' · today' : ''}</span><b>${v.toLocaleString()}</b></li>`), 'No Daily Trials played yet.')}</div>
       <div class="board"><h3>Fastest floor clears</h3>${list(Object.entries(store.get('floorBest', {})).sort((a, b) => a[0] - b[0]).map(([f, t]) => `<li><span>Floor ${f} · ${themeFor(+f).name}</span><b>${mmss(t)}</b></li>`), 'Clear a floor to set a time.')}</div>
       <div class="board"><h3>Treasures (all runs)</h3>${(() => { const T = store.get('treasure', {}); return `<ol class="plain">${[['Sky Relics', T.sky], ['Sunken Relics', T.sunken], ['Tide shells found', T.shells], ['Shells traded', T.traded]].map(([a, b]) => `<li><span>${a}</span><b>${b || 0}</b></li>`).join('')}</ol>`; })()}</div>
@@ -679,7 +680,12 @@ class Game {
       <div class="board"><h3>How it works</h3>${tips.map(([a, b]) => `<p class="tip"><b>${a}.</b> ${b}</p>`).join('')}</div></div>`;
   }
 
-  applyCape() { const p = this.player, c = CAPES.find((x) => x.id === p.capeDye) || CAPES[0]; if (p.cape) p.cape.material.color.setHex(c.color); }
+  applyCape() {
+    const p = this.player, c = CAPES.find((x) => x.id === p.capeDye) || CAPES[0];
+    if (p.cape) p.cape.material.color.setHex(c.color);
+    // Seren wears your colours while she carries a blade you gave her; her own pale cape otherwise
+    const a = this.ally?.body; if (a?.cape) a.cape.material.color.setHex(this.ally.weapon ? c.color : 0xe8e4f4);
+  }
   renderEquipment() {
     const p = this.player, el = $('tab-gear');
     const card = (w, equipped) => {
@@ -708,7 +714,7 @@ class Game {
         const a = this.ally.body;
         p.inventory = p.inventory.filter((x) => x !== w);
         if (a.weapon.uid !== 'ally' && p.inventory.length < 12) p.inventory.push(a.weapon); // her old blade comes back to you
-        a.equip(w); this.ally.weapon = w;
+        a.equip(w); this.ally.weapon = w; this.applyCape();
         this.audio.play('heal'); this.ally.say('back', true);
         this.renderEquipment();
       };

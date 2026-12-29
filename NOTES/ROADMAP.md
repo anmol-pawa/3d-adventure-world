@@ -120,5 +120,7 @@
 - [x] Records: per-floor best clear times (already existed as 'Fastest floor clears')
 - [x] Seren warns when the hero drops below 25% HP (different line when out of potions; 40 s cooldown)
 - [x] Cape dyes in Equipment: Ember, Umbral (reach floor 7), Gilded (13), Hollowed (19); unlocks are account-wide, choice saved per slot
-- [ ] Seren cape matches the hero's dye when she's carrying your gift blade (small bond touch)
-- [ ] Records: 'Deepest floor reached' line using the new account-wide counter
+- [x] Seren's cape matches the hero's dye while she carries a blade you gave her
+- [x] Records: 'Deepest floor reached' under Best score
+- [ ] Daily Trial: show yesterday's score next to today's on the title screen button
+- [ ] Help tab: short 'What's new' list for the latest additions
