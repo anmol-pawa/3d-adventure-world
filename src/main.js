@@ -44,6 +44,16 @@ const CAPES = [
   { id: 'hollowed', name: 'Hollowed', color: 0xb8c4cc, floor: 19 },
 ];
 
+// latest additions, newest first (shown in Help)
+const WHATS_NEW = [
+  'Cape dyes in Equipment: reach floors 7, 13 and 19 to unlock new colours. Seren wears yours when she carries a blade you gave her.',
+  'Rest at a campfire on New Year\u2019s Day for a one-off First Light bonus.',
+  'Separate Music and Effects volume sliders in Settings.',
+  'Seren warns you when your HP runs low.',
+  'Floors 7+ revisit the islands recoloured, with returning bosses, new campfire talks and intro lines.',
+  'Tidewrack lagoons: swim, dive for the Sunken Relic, collect tide shells and trade them for rare blades.',
+];
+
 class Game {
   constructor() {
     this.canvas = $('game');
@@ -434,7 +444,8 @@ class Game {
     const rb = store.get('rushBest', 0);
     $('btn-rush').innerHTML = `Boss Rush${rb ? ` <small>best ${Math.floor(rb / 60)}:${String(Math.floor(rb % 60)).padStart(2, '0')}</small>` : ''}`;
     const di = this.dailyInfo(), db = store.get('daily', {})[di.key];
-    $('btn-daily').innerHTML = `Daily Trial <small>${di.mod.name}${db ? ` · best ${db.toLocaleString()}` : ''}</small>`;
+    const yd = new Date(Date.now() - 864e5), yk = `${yd.getUTCFullYear()}-${yd.getUTCMonth() + 1}-${yd.getUTCDate()}`, yb = store.get('daily', {})[yk];
+    $('btn-daily').innerHTML = `Daily Trial <small>${di.mod.name}${db ? ` · best ${db.toLocaleString()}` : ''}${yb ? ` · yesterday ${yb.toLocaleString()}` : ''}</small>`;
     const wi = this.dailyInfo(true), wb = store.get('weekly', {})[wi.key];
     $('btn-weekly').innerHTML = `Weekly Challenge <small>${wi.mod.name}${wb ? ` · best ${wb.toLocaleString()}` : ''}</small>`;
     const fallen = store.get('fallen', []);
@@ -677,7 +688,8 @@ class Game {
       ['Saving', 'The game autosaves at checkpoints and when you leave the app. Save codes move a slot to another device.'],
     ];
     $('tab-help').innerHTML = `<div class="help-grid"><div class="board"><h3>Controls</h3><ol class="plain">${rows.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('')}</ol></div>
-      <div class="board"><h3>How it works</h3>${tips.map(([a, b]) => `<p class="tip"><b>${a}.</b> ${b}</p>`).join('')}</div></div>`;
+      <div class="board"><h3>How it works</h3>${tips.map(([a, b]) => `<p class="tip"><b>${a}.</b> ${b}</p>`).join('')}</div>
+      <div class="board"><h3>What's new</h3><ol class="plain news">${WHATS_NEW.map((t) => `<li>${t}</li>`).join('')}</ol></div></div>`;
   }
 
   applyCape() {
@@ -725,7 +737,8 @@ class Game {
   menuTab(t) {
     if (t === 'skills' || t === 'status') this.renderMenu();
     if (t === 'gear') this.renderEquipment();
-    if (t === 'help') this.renderHelp();
+    if (t === 'help') { this.renderHelp(); store.set('newsSeen', WHATS_NEW[0].slice(0, 40)); }
+    document.querySelector('#pause .tabs [data-tab=help]')?.classList.toggle('dot', store.get('newsSeen', '') !== WHATS_NEW[0].slice(0, 40));
     if (t === 'records') this.renderRecords();
     document.querySelectorAll('#pause .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll('#pause .tab').forEach((el) => { el.hidden = el.id !== 'tab-' + t; });

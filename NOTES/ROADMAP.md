@@ -122,5 +122,7 @@
 - [x] Cape dyes in Equipment: Ember, Umbral (reach floor 7), Gilded (13), Hollowed (19); unlocks are account-wide, choice saved per slot
 - [x] Seren's cape matches the hero's dye while she carries a blade you gave her
 - [x] Records: 'Deepest floor reached' under Best score
-- [ ] Daily Trial: show yesterday's score next to today's on the title screen button
-- [ ] Help tab: short 'What's new' list for the latest additions
+- [x] Daily Trial button shows yesterday's best next to today's
+- [x] Help tab 'What's new' list (WHATS_NEW in main.js — update it with each feature)
+- [x] Glowing dot on the Help tab until the player opens it after WHATS_NEW changes
+- [ ] Weekly Trial: same yesterday/last-week comparison

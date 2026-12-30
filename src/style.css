@@ -459,3 +459,7 @@ body.cine #buttons, body.cine #waypoint, body.cine #hint { opacity: 0 !important
 .cape-dye.on { border-color: var(--cc); background: color-mix(in srgb, var(--cc) 25%, transparent); }
 .cape-dye[disabled] { opacity: .45; }
 .cape-dye[disabled] i { filter: grayscale(1); }
+.news li { display: block; padding: 4px 0; line-height: 1.35; }
+.news li::before { content: '✦ '; color: var(--ember); }
+#pause .tabs button.dot { position: relative; }
+#pause .tabs button.dot::after { content: ''; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 6px var(--ember); }
