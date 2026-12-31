@@ -1891,8 +1891,8 @@ class Game {
       if (this._fwT <= 0) {
         this._fwT = 1.4 + Math.random() * 2;
         const cam = this.camera.position, v = (this._fwV ||= new THREE.Vector3());
-        v.set((Math.random() - 0.5) * 1.3, 0.15 + Math.random() * 0.3, 0.5).unproject(this.camera).sub(cam).normalize().multiplyScalar(34 + Math.random() * 10).add(cam);
-        v.y = Math.max(v.y, p.pos.y + 3);
+        v.set((Math.random() - 0.5) * 1.3, 0.05 + Math.random() * 0.3, 0.5).unproject(this.camera).sub(cam).normalize().multiplyScalar(34 + Math.random() * 10).add(cam);
+        v.y = Math.max(v.y, p.pos.y + 1);
         const cols = [0xff5a3a, 0xffc040, 0x60e0a0, 0x7ab0ff, 0xff80d0];
         this.fx.emit(v.x, v.y, v.z, { count: 90, color: cols[Math.floor(Math.random() * cols.length)], speed: 14, up: 1, size: 1.6, life: 1.8, gravity: 2.5, drag: 1.6, jitter: 0.4 });
         this.audio.play('land');
