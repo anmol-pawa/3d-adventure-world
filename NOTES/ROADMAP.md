@@ -114,7 +114,7 @@
 - [x] Bestiary shows how often each Hollow slowed, rooted or grabbed you (saved per slot); boss entry now lists all six guardians
 - [x] December snow + lanterns now dress Emberfall Isle on every cycle (floors 1, 7, 13…), not just floor 1
 - [x] Photo mode hides the underwater overlay (hints and Seren's lines were already hidden with the HUD)
-- [ ] Festive fireworks at night on Emberfall Isle (tried Dec 25: bursts weren't visible from the default camera in headless tests — needs a sky-facing placement or a dedicated sprite layer)
+- [x] Festive fireworks at night on Emberfall Isle: placed in a band of the camera view (the Dec 25 attempt was hidden behind the objective pill); season now includes Jan 1
 - [x] Separate Music and Effects volume sliders in Settings (saved; apply even before audio starts)
 - [x] New Year: 'First Light' banner, bonus gold (200 + 50/floor) and a Seren line on the first rest of January 1st (once per year)
 - [x] Records: per-floor best clear times (already existed as 'Fastest floor clears')
@@ -125,4 +125,6 @@
 - [x] Daily Trial button shows yesterday's best next to today's
 - [x] Help tab 'What's new' list (WHATS_NEW in main.js — update it with each feature)
 - [x] Glowing dot on the Help tab until the player opens it after WHATS_NEW changes
-- [ ] Weekly Trial: same yesterday/last-week comparison
+- [x] Weekly Challenge button shows last week's best
+- [ ] Records: count of fireworks watched / festive nights (tiny seasonal stat)
+- [ ] Seren reacts to the first fireworks of the season

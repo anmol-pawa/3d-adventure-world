@@ -44,8 +44,13 @@ const CAPES = [
   { id: 'hollowed', name: 'Hollowed', color: 0xb8c4cc, floor: 19 },
 ];
 
+// December, plus New Year's Day
+const festiveSeason = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1);
+
 // latest additions, newest first (shown in Help)
 const WHATS_NEW = [
+  'Festive nights on Emberfall Isle now end with fireworks (December and New Year\u2019s Day). Weekly Challenge shows last week\u2019s best.',
+  'Daily Trial shows yesterday\u2019s best next to today\u2019s.',
   'Cape dyes in Equipment: reach floors 7, 13 and 19 to unlock new colours. Seren wears yours when she carries a blade you gave her.',
   'Rest at a campfire on New Year\u2019s Day for a one-off First Light bonus.',
   'Separate Music and Effects volume sliders in Settings.',
@@ -69,7 +74,7 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, 1200);
 
     this.floor = 1; this.slot = null; this.saveTimer = 30;
-    this.festive = store.get('seasonal', true) && new Date().getMonth() === 11;
+    this.festive = store.get('seasonal', true) && festiveSeason();
     this.world = new World(this.scene, this.floor, null, this.festive);
     this.player = new Player(this.scene);
     this.fx = new Particles(this.scene);
@@ -229,7 +234,7 @@ class Game {
     }
     applyBtns();
     const syncSeason = () => { $('opt-season').textContent = store.get('seasonal', true) ? 'On (December)' : 'Off'; };
-    tap($('opt-season'), () => { store.set('seasonal', !store.get('seasonal', true)); syncSeason(); this.festive = store.get('seasonal', true) && new Date().getMonth() === 11; if (this.world.festive !== this.festive && (this.floor - 1) % THEMES.length === 0) this.banner('Seasonal decorations', 'Applies the next time Emberfall Isle loads', 2); });
+    tap($('opt-season'), () => { store.set('seasonal', !store.get('seasonal', true)); syncSeason(); this.festive = store.get('seasonal', true) && festiveSeason(); if (this.world.festive !== this.festive && (this.floor - 1) % THEMES.length === 0) this.banner('Seasonal decorations', 'Applies the next time Emberfall Isle loads', 2); });
     syncSeason();
     const syncWhirl = () => { $('opt-whirl').textContent = this.settings.whirl ? 'On' : 'Off'; };
     tap($('opt-whirl'), () => { this.settings.whirl = !this.settings.whirl; store.set('whirl', this.settings.whirl); syncWhirl(); });
@@ -447,7 +452,8 @@ class Game {
     const yd = new Date(Date.now() - 864e5), yk = `${yd.getUTCFullYear()}-${yd.getUTCMonth() + 1}-${yd.getUTCDate()}`, yb = store.get('daily', {})[yk];
     $('btn-daily').innerHTML = `Daily Trial <small>${di.mod.name}${db ? ` · best ${db.toLocaleString()}` : ''}${yb ? ` · yesterday ${yb.toLocaleString()}` : ''}</small>`;
     const wi = this.dailyInfo(true), wb = store.get('weekly', {})[wi.key];
-    $('btn-weekly').innerHTML = `Weekly Challenge <small>${wi.mod.name}${wb ? ` · best ${wb.toLocaleString()}` : ''}</small>`;
+    const lw = new Date(Date.now() - 7 * 864e5), lwk = `${lw.getUTCFullYear()}-W${Math.floor((lw - Date.UTC(lw.getUTCFullYear(), 0, 1)) / 604800000) + 1}`, lwb = store.get('weekly', {})[lwk];
+    $('btn-weekly').innerHTML = `Weekly Challenge <small>${wi.mod.name}${wb ? ` · best ${wb.toLocaleString()}` : ''}${lwb ? ` · last week ${lwb.toLocaleString()}` : ''}</small>`;
     const fallen = store.get('fallen', []);
     $('fallen').hidden = !fallen.length;
     if (fallen.length) $('fallen').innerHTML = `<b>Hall of the Fallen</b> ${fallen.slice(0, 5).map((f) => `<span>${esc(f.name)} · Lv ${f.level} · Floor ${f.floor}</span>`).join('')}`;
@@ -1879,6 +1885,19 @@ class Game {
       if (Math.random() < dt * 10) this.fx.emit(p.pos.x, 0.05, p.pos.z, { count: 2, color: 0xc0f0ff, speed: 2, up: 2, size: 0.3, life: 0.4, gravity: 6 });
       if (p.grabHeld > 4 || !p.grabBy || p.grabBy.dead || !p.swimming) { p.grabHeld = 0; this.releaseGrab(false); }
     } else p.grabHeld = 0;
+    // festive nights on Emberfall Isle: fireworks in the upper-middle band of the view (below the objective banner)
+    if (this.world.festive && (this.world.night || 0) > 0.5 && !document.body.classList.contains('calm') && this.state === 'playing') {
+      this._fwT = (this._fwT ?? 1) - dt;
+      if (this._fwT <= 0) {
+        this._fwT = 1.4 + Math.random() * 2;
+        const cam = this.camera.position, v = (this._fwV ||= new THREE.Vector3());
+        v.set((Math.random() - 0.5) * 1.3, 0.15 + Math.random() * 0.3, 0.5).unproject(this.camera).sub(cam).normalize().multiplyScalar(34 + Math.random() * 10).add(cam);
+        v.y = Math.max(v.y, p.pos.y + 3);
+        const cols = [0xff5a3a, 0xffc040, 0x60e0a0, 0x7ab0ff, 0xff80d0];
+        this.fx.emit(v.x, v.y, v.z, { count: 90, color: cols[Math.floor(Math.random() * cols.length)], speed: 14, up: 1, size: 1.6, life: 1.8, gravity: 2.5, drag: 1.6, jitter: 0.4 });
+        this.audio.play('land');
+      }
+    }
     // underwater look while diving: tint + caustics overlay, bubbles trailing up from the hero
     const dd = p.isAlly ? 0 : (p.diveDepth || 0), uw = clamp((dd - 0.25) / 0.5, 0, 1);
     if (uw !== this._uw) { this._uw = uw; $('underwater').style.opacity = uw.toFixed(2); this.audio.setMuffle?.(uw); }
