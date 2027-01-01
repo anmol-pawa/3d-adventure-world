@@ -126,5 +126,7 @@
 - [x] Help tab 'What's new' list (WHATS_NEW in main.js — update it with each feature)
 - [x] Glowing dot on the Help tab until the player opens it after WHATS_NEW changes
 - [x] Weekly Challenge button shows last week's best
-- [ ] Records: count of fireworks watched / festive nights (tiny seasonal stat)
-- [ ] Seren reacts to the first fireworks of the season
+- [x] Records → Treasures counts fireworks watched
+- [x] Seren reacts to the first fireworks of each festive season
+- [ ] Winter → spring: swap festive snow for blossom petals on Verdant Hollow in March–April
+- [ ] Settings: 'Reset tutorial hints' button

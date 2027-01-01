@@ -49,6 +49,7 @@ const festiveSeason = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() =
 
 // latest additions, newest first (shown in Help)
 const WHATS_NEW = [
+  'Records count the fireworks you\u2019ve watched, and Seren has something to say about the first ones each season.',
   'Festive nights on Emberfall Isle now end with fireworks (December and New Year\u2019s Day). Weekly Challenge shows last week\u2019s best.',
   'Daily Trial shows yesterday\u2019s best next to today\u2019s.',
   'Cape dyes in Equipment: reach floors 7, 13 and 19 to unlock new colours. Seren wears yours when she carries a blade you gave her.',
@@ -555,7 +556,7 @@ class Game {
       <div class="board"><h3>Best score</h3><p class="big">${store.get('best', 0).toLocaleString()}</p><p class="empty-note">Deepest floor reached: ${store.get('deepest', 1)} · ${themeFor(store.get('deepest', 1)).name}</p></div>
       <div class="board"><h3>Daily Trial</h3>${list(daily.map(([d, v]) => `<li${d === today ? ' class="today"' : ''}><span>${d}${d === today ? ' · today' : ''}</span><b>${v.toLocaleString()}</b></li>`), 'No Daily Trials played yet.')}</div>
       <div class="board"><h3>Fastest floor clears</h3>${list(Object.entries(store.get('floorBest', {})).sort((a, b) => a[0] - b[0]).map(([f, t]) => `<li><span>Floor ${f} · ${themeFor(+f).name}</span><b>${mmss(t)}</b></li>`), 'Clear a floor to set a time.')}</div>
-      <div class="board"><h3>Treasures (all runs)</h3>${(() => { const T = store.get('treasure', {}); return `<ol class="plain">${[['Sky Relics', T.sky], ['Sunken Relics', T.sunken], ['Tide shells found', T.shells], ['Shells traded', T.traded]].map(([a, b]) => `<li><span>${a}</span><b>${b || 0}</b></li>`).join('')}</ol>`; })()}</div>
+      <div class="board"><h3>Treasures (all runs)</h3>${(() => { const T = store.get('treasure', {}); return `<ol class="plain">${[['Sky Relics', T.sky], ['Sunken Relics', T.sunken], ['Fireworks watched', T.fireworks], ['Tide shells found', T.shells], ['Shells traded', T.traded]].map(([a, b]) => `<li><span>${a}</span><b>${b || 0}</b></li>`).join('')}</ol>`; })()}</div>
       <div class="board"><h3>Weekly Challenge</h3>${list(Object.entries(store.get('weekly', {})).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 8).map(([w, v]) => `<li><span>${w}</span><b>${v.toLocaleString()}</b></li>`), 'No Weekly Challenges played yet.')}</div>
       <div class="board"><h3>Boss Rush</h3>${list(rush.map((r) => `<li><span>${new Date(r.at).toLocaleDateString()}</span><b>${mmss(r.t)}</b></li>`), store.get('rushUnlocked', false) ? 'No clears yet.' : 'Clear Floor 5 to unlock Boss Rush.')}</div>
       <div class="board"><h3>Hall of the Fallen</h3>${list(fallen.map((f) => `<li><span>${esc(f.name)} · Lv ${f.level}</span><b>Floor ${f.floor}</b></li>`), 'No Iron Oath heroes have fallen.')}</div>`;
@@ -1896,6 +1897,10 @@ class Game {
         const cols = [0xff5a3a, 0xffc040, 0x60e0a0, 0x7ab0ff, 0xff80d0];
         this.fx.emit(v.x, v.y, v.z, { count: 90, color: cols[Math.floor(Math.random() * cols.length)], speed: 14, up: 1, size: 1.6, life: 1.8, gravity: 2.5, drag: 1.6, jitter: 0.4 });
         this.audio.play('land');
+        this.tally('fireworks');
+        // Seren's reaction to the season's first fireworks (Jan 1 still counts as the December season)
+        const now = new Date(), sk = 'fwSeason' + (now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear());
+        if (!store.get(sk, false) && this.ally.active && !this.ally.body.dead) { store.set(sk, true); this.ally.say('fireworks', true); }
       }
     }
     // underwater look while diving: tint + caustics overlay, bubbles trailing up from the hero
